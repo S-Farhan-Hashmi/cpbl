@@ -1,0 +1,71 @@
+
+========================================
+SESSION START : 2026-05-27 09:39:41
+========================================
+[2026-05-27 09:39:41] ARRIVE  | VT100717     | Kavya Kapoor             | Normal   | Booth 1
+[2026-05-27 09:39:41] ARRIVE  | VT108611     | Rekha Nair               | Normal   | Booth 2
+[2026-05-27 09:39:41] ARRIVE  | VT131880     | Rahul Saxena             | PRIORITY | Booth 3
+[2026-05-27 09:39:41] ARRIVE  | VT109342     | Rohit Gupta              | Normal   | Booth 1
+[2026-05-27 09:39:41] ARRIVE  | VT101590     | Nandini Mukherjee        | Normal   | Booth 2
+[2026-05-27 09:39:41] ARRIVE  | VT105331     | Mohammed Gupta           | Normal   | Booth 3
+[2026-05-27 09:39:41] ARRIVE  | VT104593     | Geeta Joshi              | Normal   | Booth 1
+[2026-05-27 09:39:41] ARRIVE  | VT105862     | Nandini Chatterjee       | PRIORITY | Booth 2
+[2026-05-27 09:39:41] ARRIVE  | VT117223     | Pooja Shah               | Normal   | Booth 3
+[2026-05-27 09:39:41] ARRIVE  | VT113487     | Rahul Pandey             | Normal   | Booth 1
+[2026-05-27 09:39:41] VOTED   | VT100717     | Kavya Kapoor             | Booth 1  | 2.0 min
+[2026-05-27 09:39:41] VOTED   | VT105862     | Nandini Chatterjee       | Booth 2  | 2.0 min
+[2026-05-27 09:39:41] VOTED   | VT131880     | Rahul Saxena             | Booth 3  | 2.0 min
+
+========================================
+SESSION START : 2026-05-27 10:03:02
+========================================
+[2026-05-27 10:03:27] ARRIVE  | VT105256     | Rohit Gupta              | Normal   | Booth 1
+[2026-05-27 10:03:27] ARRIVE  | VT126253     | Tarun Reddy              | Normal   | Booth 2
+[2026-05-27 10:03:27] ARRIVE  | VT112622     | Nandini Iyer             | PRIORITY | Booth 3
+[2026-05-27 10:03:27] ARRIVE  | VT113227     | Smita Chatterjee         | Normal   | Booth 4
+[2026-05-27 10:03:27] ARRIVE  | VT121384     | Nikhil Saxena            | Normal   | Booth 5
+[2026-05-27 10:03:27] ARRIVE  | VT113171     | Nikhil Iyer              | Normal   | Booth 1
+[2026-05-27 10:03:27] ARRIVE  | VT119335     | Tarun Joshi              | Normal   | Booth 2
+[2026-05-27 10:03:27] ARRIVE  | VT102448     | Suresh Sinha             | Normal   | Booth 3
+[2026-05-27 10:03:27] ARRIVE  | VT115472     | Deepa Banerjee           | Normal   | Booth 4
+[2026-05-27 10:03:27] ARRIVE  | VT120161     | Tarun Sharma             | Normal   | Booth 5
+[2026-05-27 10:03:27] ARRIVE  | VT105307     | Aditya Banerjee          | PRIORITY | Booth 1
+[2026-05-27 10:03:27] ARRIVE  | VT112632     | Usha Singh               | Normal   | Booth 2
+[2026-05-27 10:03:27] ARRIVE  | VT122199     | Deepa Banerjee           | PRIORITY | Booth 3
+[2026-05-27 10:03:27] ARRIVE  | VT126046     | Meena Kapoor             | Normal   | Booth 4
+[2026-05-27 10:03:27] ARRIVE  | VT112548     | Meena Das                | Normal   | Booth 5
+[2026-05-27 10:03:27] ARRIVE  | VT126350     | Amit Chopra              | Normal   | Booth 1
+[2026-05-27 10:03:27] ARRIVE  | VT126392     | Divya Bose               | Normal   | Booth 2
+[2026-05-27 10:03:27] ARRIVE  | VT101782     | Lakshmi Ghosh            | Normal   | Booth 3
+[2026-05-27 10:03:27] ARRIVE  | VT102491     | Sanjay Sinha             | Normal   | Booth 4
+[2026-05-27 10:03:27] ARRIVE  | VT120345     | Tarun Shah               | Normal   | Booth 5
+[2026-05-27 10:03:27] ARRIVE  | VT132650     | Deepa Chopra             | PRIORITY | Booth 1
+[2026-05-27 10:03:27] ARRIVE  | VT112848     | Amit Mehta               | PRIORITY | Booth 2
+[2026-05-27 10:03:27] ARRIVE  | VT123928     | Vikram Rao               | Normal   | Booth 3
+[2026-05-27 10:03:27] ARRIVE  | VT102404     | Sanjay Mishra            | Normal   | Booth 4
+[2026-05-27 10:03:27] ARRIVE  | VT103912     | Lakshmi Desai            | Normal   | Booth 5
+[2026-05-27 10:03:27] ARRIVE  | VT126741     | Sanjay Ghosh             | Normal   | Booth 1
+[2026-05-27 10:03:27] ARRIVE  | VT120501     | Arjun Chatterjee         | Normal   | Booth 2
+[2026-05-27 10:03:27] ARRIVE  | VT115446     | Rekha Kumar              | Normal   | Booth 3
+[2026-05-27 10:03:27] ARRIVE  | VT129387     | Rekha Rao                | Normal   | Booth 4
+[2026-05-27 10:03:27] ARRIVE  | VT115375     | Suresh Gupta             | Normal   | Booth 5
+[2026-05-27 10:03:27] ARRIVE  | VT131403     | Priya Shah               | PRIORITY | Booth 1
+[2026-05-27 10:03:27] ARRIVE  | VT110553     | Geeta Saxena             | Normal   | Booth 2
+[2026-05-27 10:03:27] ARRIVE  | VT100970     | Rekha Kapoor             | PRIORITY | Booth 3
+[2026-05-27 10:03:27] ARRIVE  | VT124710     | Vijay Kumar              | Normal   | Booth 4
+[2026-05-27 10:03:27] ARRIVE  | VT131634     | Rekha Kapoor             | Normal   | Booth 5
+[2026-05-27 10:03:27] ARRIVE  | VT114903     | Rahul Saxena             | Normal   | Booth 1
+[2026-05-27 10:03:27] ARRIVE  | VT110560     | Amit Desai               | Normal   | Booth 2
+[2026-05-27 10:03:27] ARRIVE  | VT115011     | Ravi Pillai              | Normal   | Booth 3
+[2026-05-27 10:03:27] ARRIVE  | VT101636     | Rekha Sharma             | Normal   | Booth 4
+[2026-05-27 10:03:27] ARRIVE  | VT104791     | Anjali Kumar             | PRIORITY | Booth 5
+[2026-05-27 10:03:27] ARRIVE  | VT126469     | Aditya Kapoor            | PRIORITY | Booth 1
+[2026-05-27 10:03:27] ARRIVE  | VT128784     | Geeta Kapoor             | Normal   | Booth 2
+[2026-05-27 10:03:27] ARRIVE  | VT129690     | Anjali Shah              | PRIORITY | Booth 3
+[2026-05-27 10:03:27] ARRIVE  | VT108035     | Divya Kumar              | Normal   | Booth 4
+[2026-05-27 10:03:27] ARRIVE  | VT128594     | Divya Gupta              | PRIORITY | Booth 5
+[2026-05-27 10:03:27] ARRIVE  | VT131030     | Rekha Joshi              | Normal   | Booth 1
+[2026-05-27 10:03:27] ARRIVE  | VT121101     | Suresh Iyer              | PRIORITY | Booth 2
+[2026-05-27 10:03:27] ARRIVE  | VT109764     | Vikram Sinha             | PRIORITY | Booth 3
+[2026-05-27 10:03:27] ARRIVE  | VT112512     | Mohammed Patel           | PRIORITY | Booth 4
+[2026-05-27 10:03:27] ARRIVE  | VT111645     | Arjun Mukherjee          | PRIORITY | Booth 5
