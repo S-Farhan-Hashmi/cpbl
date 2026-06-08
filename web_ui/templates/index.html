@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Election Booth Manager — Queue Dashboard</title>
+  <meta name="description" content="Election Booth Queue Management System — real-time simulation using queues, hash tables, and greedy algorithms." />
+
+  <!-- IBM Plex Sans — clean, neutral, government-grade -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+<!-- ══════════════════════ NAVBAR ══════════════════════ -->
+<header class="site-header">
+  <div class="header-inner">
+
+    <div class="header-brand">
+      <div class="brand-text">
+        <h1>Election Booth Manager</h1>
+        <span class="brand-sub">Auto Queue System &middot; DSA Project</span>
+      </div>
+    </div>
+
+    <div class="header-divider"></div>
+
+    <div class="header-stats" id="header-stats">
+      <div class="hstat">
+        <span class="hstat-val" id="hs-arrived">0</span>
+        <span class="hstat-lbl">Arrived</span>
+      </div>
+      <div class="hstat">
+        <span class="hstat-val" id="hs-processed">0</span>
+        <span class="hstat-lbl">Voted</span>
+      </div>
+      <div class="hstat">
+        <span class="hstat-val" id="hs-waitlist">0</span>
+        <span class="hstat-lbl">Waitlist</span>
+      </div>
+      <div class="hstat">
+        <span class="hstat-val" id="hs-dupes">0</span>
+        <span class="hstat-lbl">Duplicates</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn btn-ghost" id="btn-tick">Process Tick</button>
+      <button class="btn-danger-sm" id="btn-reset">Reset System</button>
+    </div>
+
+  </div>
+</header>
+
+<!-- ══════════════════════ DASHBOARD ══════════════════════ -->
+<main class="dashboard">
+
+  <!-- ── LEFT: Controls ── -->
+  <aside class="panel panel-left">
+
+    <!-- System Setup -->
+    <section class="card" id="card-init">
+      <div class="card-header">
+        <span class="card-icon"></span>
+        <h2>System Setup</h2>
+      </div>
+      <div class="card-body">
+        <label class="field-label">Number of Booths</label>
+        <div class="booth-selector" id="booth-selector">
+          <button class="bsel" data-n="1">1</button>
+          <button class="bsel" data-n="2">2</button>
+          <button class="bsel active" data-n="3">3</button>
+          <button class="bsel" data-n="4">4</button>
+          <button class="bsel" data-n="5">5</button>
+        </div>
+        <button class="btn btn-primary w-full" id="btn-init">Initialise System</button>
+      </div>
+    </section>
+
+    <!-- Add Voter -->
+    <section class="card" id="card-voter">
+      <div class="card-header">
+        <span class="card-icon"></span>
+        <h2>Add Voter</h2>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="field-label" for="voter-id">Voter ID</label>
+          <input class="form-input" id="voter-id" type="text" placeholder="e.g. VT304821" maxlength="11" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label class="field-label" for="voter-name">Full Name</label>
+          <input class="form-input" id="voter-name" type="text" placeholder="e.g. Arjun Sharma" maxlength="49" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label class="field-label">Category</label>
+          <div class="radio-group">
+            <label class="radio-option" id="lbl-normal">
+              <input type="radio" name="priority" value="normal" checked />
+              <span class="radio-box"><span class="radio-dot"></span></span>
+              Normal voter
+            </label>
+            <label class="radio-option priority-option" id="lbl-priority">
+              <input type="radio" name="priority" value="priority" />
+              <span class="radio-box"><span class="radio-dot"></span></span>
+              Priority voter (senior / disabled)
+            </label>
+          </div>
+        </div>
+        <button class="btn btn-primary w-full" id="btn-add-voter">Add Voter</button>
+        <div class="result-badge hidden" id="voter-result"></div>
+      </div>
+    </section>
+
+    <!-- Batch Simulation -->
+    <section class="card" id="card-sim">
+      <div class="card-header">
+        <span class="card-icon"></span>
+        <h2>Batch Simulation</h2>
+      </div>
+      <div class="card-body">
+        <label class="field-label">Voters to generate</label>
+        <div class="slider-wrap">
+          <input type="range" class="slider" id="sim-count" min="1" max="50" value="10" />
+          <span class="slider-val" id="sim-count-val">10</span>
+        </div>
+        <button class="btn btn-secondary w-full mt-2" id="btn-simulate">Run Simulation</button>
+        <div class="sim-summary hidden" id="sim-summary"></div>
+      </div>
+    </section>
+
+    <!-- Waitlist -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-icon"></span>
+        <h2>Central Waitlist</h2>
+        <span class="badge badge-warning" id="wl-count">0</span>
+      </div>
+      <div class="card-body" style="padding: 0.5rem 0.75rem 0.75rem;">
+        <ul class="voter-list" id="waitlist-items">
+          <li class="voter-item empty-msg">Waitlist is empty</li>
+        </ul>
+      </div>
+    </section>
+
+  </aside>
+
+  <!-- ── CENTRE: Live booth view ── -->
+  <section class="panel panel-centre">
+    <div class="section-title">
+      <h2>Live Voting Booth Queue Status</h2>
+      <span class="section-sub" id="tick-label">Tick #0</span>
+    </div>
+    <div class="booths-grid" id="booths-grid"></div>
+  </section>
+
+  <!-- ── RIGHT: Analytics + Log ── -->
+  <aside class="panel panel-right">
+
+    <!-- Analytics -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-icon"></span>
+        <h2>Analytics</h2>
+      </div>
+      <div class="card-body">
+        <div class="analytics-grid" id="analytics-grid">
+          <div class="stat-tile">
+            <div class="stat-icon"></div>
+            <span class="stat-val" id="an-arrived">0</span>
+            <div class="stat-lbl">Total Arrived</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-icon"></div>
+            <span class="stat-val" id="an-processed">0</span>
+            <div class="stat-lbl">Processed</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-icon"></div>
+            <span class="stat-val" id="an-avgwait">0.0</span>
+            <div class="stat-lbl">Avg Wait (min)</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-icon"></div>
+            <span class="stat-val" id="an-peak">0</span>
+            <div class="stat-lbl">Peak Queue</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-icon"></div>
+            <span class="stat-val" id="an-dupes">0</span>
+            <div class="stat-lbl">Duplicates</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-icon"></div>
+            <span class="stat-val" id="an-duration">0.0</span>
+            <div class="stat-lbl">Session (min)</div>
+          </div>
+        </div>
+
+        <div class="booth-table-wrap">
+          <table class="booth-table" id="booth-stats-table">
+            <thead>
+              <tr>
+                <th>Booth</th>
+                <th>Officer</th>
+                <th>Status</th>
+                <th>Processed</th>
+                <th>Avg Wait</th>
+                <th>Efficiency</th>
+              </tr>
+            </thead>
+            <tbody id="booth-stats-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Activity Log -->
+    <section class="card card-log">
+      <div class="card-header">
+        <span class="card-icon"></span>
+        <h2>Activity Log</h2>
+        <button class="btn-clear-log" id="btn-clear-log">Clear</button>
+      </div>
+      <div class="log-body" id="log-body">
+        <div class="log-empty">No activity yet.</div>
+      </div>
+    </section>
+
+  </aside>
+
+</main>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<!-- Reset confirmation modal -->
+<div class="modal-overlay hidden" id="modal-reset">
+  <div class="modal-box">
+    <div class="modal-icon"></div>
+    <h3 class="modal-title">Confirm System Reset</h3>
+    <p class="modal-text">All queue data, voter records, and analytics will be permanently cleared. This cannot be undone.</p>
+    <div class="modal-actions">
+      <button class="btn" id="modal-cancel">Cancel</button>
+      <button class="btn btn-danger" id="modal-confirm">Reset System</button>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
