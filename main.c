@@ -17,16 +17,17 @@ void welcomeScreen(void);
 void mainMenu(ElectionSystem *sys);
 void manualVoterEntry(ElectionSystem *sys);
 void boothControlMenu(ElectionSystem *sys);
-int  getBoothCount(void);
+int getBoothCount(void);
 void printMenuHeader(void);
 
 /* Forward declarations for simulation functions (defined in simulation.c) */
 void runSimulation(ElectionSystem *sys, int count);
 void runInteractiveSimulation(ElectionSystem *sys);
 
-int main(void) {
+int main(void)
+{
     ElectionSystem sys;
-    int            numBooths;
+    int numBooths;
 
     /* Seed the random number generator ONCE at startup.
        Common mistake: seeding inside a loop gives same value each time. */
@@ -57,32 +58,27 @@ void welcomeScreen(void) {
     printf("\n\n");
     printSeparator('*', 60);
     printf("*%58s*\n", "");
-    printf("*%20s%-38s*\n", "", "AUTO ELECTION BOOTH QUEUE MANAGER");
-    printf("*%20s%-38s*\n", "", "Console-Based Simulation System");
-    printf("*%20s%-38s*\n", "", "Using C Programming & DSA");
+    printf("*%12s%-46s*\n", "", "AUTO ELECTION BOOTH QUEUE MANAGER");
     printf("*%58s*\n", "");
     printSeparator('*', 60);
-
-    printf("\n");
-    printf("  DSA Concepts: Queues, Hash Tables, Greedy Algorithms\n");
-    printf("  Features: Multi-booth | Priority | Load Balance | Logs\n");
-    printf("  Version : 1.0  |  College PBL Project\n");
-    printf("\n");
-    printSeparator('-', 60);
     printf("\n");
 }
 
-int getBoothCount(void) {
+int getBoothCount(void)
+{
     int n;
 
-    do {
+    do
+    {
         printf("  Enter number of voting booths to set up [1-%d]: ", MAX_BOOTHS);
-        if (scanf("%d", &n) != 1) {
+        if (scanf("%d", &n) != 1)
+        {
             n = 0; /* Force re-prompt on bad input */
         }
         clearInputBuffer();
 
-        if (n < 1 || n > MAX_BOOTHS) {
+        if (n < 1 || n > MAX_BOOTHS)
+        {
             printf("  [ERROR] Please enter a value between 1 and %d.\n", MAX_BOOTHS);
         }
     } while (n < 1 || n > MAX_BOOTHS);
@@ -90,19 +86,22 @@ int getBoothCount(void) {
     return n;
 }
 
-void printMenuHeader(void) {
+void printMenuHeader(void)
+{
     printf("\n");
     printSeparator('=', 60);
-    printf("  MAIN MENU — AUTO ELECTION BOOTH QUEUE MANAGER\n");
+    printf("  MAIN MENU - AUTO ELECTION BOOTH QUEUE MANAGER\n");
     printSeparator('=', 60);
 }
 
-void mainMenu(ElectionSystem *sys) {
-    int  choice;
-    int  simCount;
+void mainMenu(ElectionSystem *sys)
+{
+    int choice;
+    int simCount;
     char confirm[4];
 
-    while (1) {
+    while (1)
+    {
         printMenuHeader();
 
         /* Quick status line */
@@ -128,127 +127,137 @@ void mainMenu(ElectionSystem *sys) {
         printSeparator('-', 60);
 
         printf("  Enter your choice: ");
-        if (scanf("%d", &choice) != 1) {
-            choice = -1;  /* Invalid input sentinel */
+        if (scanf("%d", &choice) != 1)
+        {
+            choice = -1; /* Invalid input sentinel */
         }
         clearInputBuffer();
 
-        switch (choice) {
+        switch (choice)
+        {
 
-            /* ── [1] Manual voter entry ── */
-            case 1:
-                manualVoterEntry(sys);
-                break;
+        /* ── [1] Manual voter entry ── */
+        case 1:
+            manualVoterEntry(sys);
+            break;
 
-            /* ── [2] Batch simulation ── */
-            case 2:
-                printf("  Enter number of random voters to simulate [1-50]: ");
-                if (scanf("%d", &simCount) != 1 || simCount < 1 || simCount > 50) {
-                    simCount = 10;
-                    printf("  Defaulting to 10 voters.\n");
-                }
-                clearInputBuffer();
-                runSimulation(sys, simCount);
-                break;
+        /* ── [2] Batch simulation ── */
+        case 2:
+            printf("  Enter number of random voters to simulate [1-50]: ");
+            if (scanf("%d", &simCount) != 1 || simCount < 1 || simCount > 50)
+            {
+                simCount = 10;
+                printf("  Defaulting to 10 voters.\n");
+            }
+            clearInputBuffer();
+            runSimulation(sys, simCount);
+            break;
 
-            /* ── [3] Interactive simulation ── */
-            case 3:
-                runInteractiveSimulation(sys);
-                break;
+        /* ── [3] Interactive simulation ── */
+        case 3:
+            runInteractiveSimulation(sys);
+            break;
 
-            /* ── [4] Process one tick ── */
-            case 4:
-                processAllBooths(sys);
-                printf("\n  Press ENTER to return to menu...");
-                clearInputBuffer();
-                break;
+        /* ── [4] Process one tick ── */
+        case 4:
+            processAllBooths(sys);
+            printf("\n  Press ENTER to return to menu...");
+            clearInputBuffer();
+            break;
 
-            /* ── [5] View all queues ── */
-            case 5:
-                showAllQueues(sys);
-                printf("\n  Press ENTER to return to menu...");
-                clearInputBuffer();
-                break;
+        /* ── [5] View all queues ── */
+        case 5:
+            showAllQueues(sys);
+            printf("\n  Press ENTER to return to menu...");
+            clearInputBuffer();
+            break;
 
-            /* ── [6] Analytics dashboard ── */
-            case 6:
-                showDashboard(sys);
-                printf("\n  Press ENTER to return to menu...");
-                clearInputBuffer();
-                break;
+        /* ── [6] Analytics dashboard ── */
+        case 6:
+            showDashboard(sys);
+            printf("\n  Press ENTER to return to menu...");
+            clearInputBuffer();
+            break;
 
-            /* ── [7] Generate report file ── */
-            case 7:
-                generateReport(sys);
-                printf("\n  Press ENTER to return to menu...");
-                clearInputBuffer();
-                break;
+        /* ── [7] Generate report file ── */
+        case 7:
+            generateReport(sys);
+            printf("\n  Press ENTER to return to menu...");
+            clearInputBuffer();
+            break;
 
-            /* ── [8] Booth control ── */
-            case 8:
-                boothControlMenu(sys);
-                break;
+        /* ── [8] Booth control ── */
+        case 8:
+            boothControlMenu(sys);
+            break;
 
-            /* ── [9] Reset system ── */
-            case 9:
-                printf("  Are you sure you want to RESET the system? (y/n): ");
-                if (fgets(confirm, sizeof(confirm), stdin) != NULL
-                    && (confirm[0] == 'y' || confirm[0] == 'Y')) {
-                    closeLogs();
-                    initSystem(sys, sys->numBooths);
-                    initLogs();
-                    printf("  [RESET] System has been reset. All queues cleared.\n\n");
-                } else {
-                    printf("  Reset cancelled.\n");
-                }
-                printf("  Press ENTER to continue...");
-                clearInputBuffer();
-                break;
-
-            /* ── [0] Exit ── */
-            case 0:
-                printf("\n  Generating final report before exit...\n");
-                generateReport(sys);
+        /* ── [9] Reset system ── */
+        case 9:
+            printf("  Are you sure you want to RESET the system? (y/n): ");
+            if (fgets(confirm, sizeof(confirm), stdin) != NULL && (confirm[0] == 'y' || confirm[0] == 'Y'))
+            {
                 closeLogs();
-                printBanner("THANK YOU — ELECTION SESSION CLOSED");
-                printf("  Goodbye!\n\n");
-                exit(0);
-                break;
+                initSystem(sys, sys->numBooths);
+                initLogs();
+                printf("  [RESET] System has been reset. All queues cleared.\n\n");
+            }
+            else
+            {
+                printf("  Reset cancelled.\n");
+            }
+            printf("  Press ENTER to continue...");
+            clearInputBuffer();
+            break;
 
-            default:
-                printf("  [ERROR] Invalid choice. Please enter 0-9.\n");
-                break;
+        /* ── [0] Exit ── */
+        case 0:
+            printf("\n  Generating final report before exit...\n");
+            generateReport(sys);
+            closeLogs();
+            printBanner("THANK YOU - ELECTION SESSION CLOSED");
+            printf("  Goodbye!\n\n");
+            exit(0);
+            break;
+
+        default:
+            printf("  [ERROR] Invalid choice. Please enter 0-9.\n");
+            break;
         }
     }
 }
 
-void manualVoterEntry(ElectionSystem *sys) {
+void manualVoterEntry(ElectionSystem *sys)
+{
     Voter v;
-    int   typeChoice;
-    int   result;
+    int typeChoice;
+    int result;
 
     printBanner("ADD VOTER MANUALLY");
 
     /* ── Get Voter ID ── */
-    do {
+    do
+    {
         printf("  Enter Voter ID (e.g., VT123456, max %d chars): ",
                MAX_ID_LEN - 1);
         fgets(v.voterID, MAX_ID_LEN, stdin);
         /* Strip trailing newline */
         v.voterID[strcspn(v.voterID, "\n")] = '\0';
 
-        if (v.voterID[0] == '\0') {
+        if (v.voterID[0] == '\0')
+        {
             printf("  [ERROR] Voter ID cannot be empty.\n");
         }
     } while (v.voterID[0] == '\0');
 
     /* ── Get Voter Name ── */
-    do {
+    do
+    {
         printf("  Enter Voter Name (max %d chars): ", MAX_NAME_LEN - 1);
         fgets(v.name, MAX_NAME_LEN, stdin);
         v.name[strcspn(v.name, "\n")] = '\0';
 
-        if (v.name[0] == '\0') {
+        if (v.name[0] == '\0')
+        {
             printf("  [ERROR] Name cannot be empty.\n");
         }
     } while (v.name[0] == '\0');
@@ -259,43 +268,55 @@ void manualVoterEntry(ElectionSystem *sys) {
     printf("    [2] Priority Voter (Senior / Disabled / Pregnant)\n");
     printf("  Enter choice [1/2]: ");
 
-    if (scanf("%d", &typeChoice) != 1 || (typeChoice != 1 && typeChoice != 2)) {
+    if (scanf("%d", &typeChoice) != 1 || (typeChoice != 1 && typeChoice != 2))
+    {
         printf("  Invalid input. Defaulting to Normal voter.\n");
         typeChoice = 1;
     }
     clearInputBuffer();
 
-    v.priority      = (typeChoice == 2) ? VOTER_PRIORITY : VOTER_NORMAL;
-    v.arrivalTime   = time(NULL);
+    v.priority = (typeChoice == 2) ? VOTER_PRIORITY : VOTER_NORMAL;
+    v.arrivalTime = time(NULL);
     v.assignedBooth = -1;
-    v.waitTime      = 0.0;
-    v.processed     = 0;
+    v.waitTime = 0.0;
+    v.processed = 0;
 
     /* ── Assign to system ── */
     printf("\n");
     result = assignVoter(sys, v);
 
-    switch (result) {
-        case  1: printf("  [SUCCESS] Voter assigned to a booth.\n");    break;
-        case  2: printf("  [INFO] Voter added to central waitlist.\n");  break;
-        case  0: printf("  [REJECTED] Duplicate voter ID detected.\n"); break;
-        case -1: printf("  [ERROR] System is full. Try again later.\n"); break;
+    switch (result)
+    {
+    case 1:
+        printf("  [SUCCESS] Voter assigned to a booth.\n");
+        break;
+    case 2:
+        printf("  [INFO] Voter added to central waitlist.\n");
+        break;
+    case 0:
+        printf("  [REJECTED] Duplicate voter ID detected.\n");
+        break;
+    case -1:
+        printf("  [ERROR] System is full. Try again later.\n");
+        break;
     }
 
     printf("\n  Press ENTER to return to menu...");
     clearInputBuffer();
 }
 
-void boothControlMenu(ElectionSystem *sys) {
+void boothControlMenu(ElectionSystem *sys)
+{
     int boothNum;
-    int action;   /* 1 = open, 2 = close */
+    int action; /* 1 = open, 2 = close */
 
     printBanner("BOOTH CONTROL");
     displayAllBooths(sys);
 
     printf("  Enter Booth Number to toggle (1-%d): ", sys->numBooths);
     if (scanf("%d", &boothNum) != 1 ||
-        boothNum < 1 || boothNum > sys->numBooths) {
+        boothNum < 1 || boothNum > sys->numBooths)
+    {
         printf("  [ERROR] Invalid booth number.\n");
         clearInputBuffer();
         return;
@@ -306,16 +327,20 @@ void boothControlMenu(ElectionSystem *sys) {
     printf("  [2] Close Booth %d\n", boothNum);
     printf("  Action: ");
 
-    if (scanf("%d", &action) != 1 || (action != 1 && action != 2)) {
+    if (scanf("%d", &action) != 1 || (action != 1 && action != 2))
+    {
         printf("  [ERROR] Invalid action.\n");
         clearInputBuffer();
         return;
     }
     clearInputBuffer();
 
-    if (action == 1) {
+    if (action == 1)
+    {
         openBooth(sys, boothNum - 1);
-    } else {
+    }
+    else
+    {
         closeBooth(sys, boothNum - 1);
     }
 

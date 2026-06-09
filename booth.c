@@ -155,7 +155,7 @@ int assignVoter(ElectionSystem *sys, Voter v) {
         /* Log arrival to file */
         logVoterArrival(&v, sys->booths[bestBooth].boothID);
 
-        printf("  [ASSIGNED] %s (%s) → Booth %d [Queue: %d]\n",
+        printf("  [ASSIGNED] %s (%s) -> Booth %d [Queue: %d]\n",
                v.name, v.voterID,
                sys->booths[bestBooth].boothID, sz);
         return 1;
@@ -274,7 +274,7 @@ void drainWaitlist(ElectionSystem *sys) {
 
         enqueue(&sys->booths[bestBooth].queue, wv);
 
-        printf("  [WAITLIST→BOOTH] %s moved from waitlist to Booth %d\n",
+        printf("  [WAITLIST->BOOTH] %s moved from waitlist to Booth %d\n",
                wv.name, sys->booths[bestBooth].boothID);
 
         logVoterArrival(&wv, sys->booths[bestBooth].boothID);

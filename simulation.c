@@ -88,13 +88,13 @@ void runInteractiveSimulation(ElectionSystem *sys) {
 
         /* Describe the time of day */
         if (round < 3)
-            printf("  ROUND %d — Morning Rush (high arrivals)\n", round + 1);
+            printf("  ROUND %d - Morning Rush (high arrivals)\n", round + 1);
         else if (round < 6)
-            printf("  ROUND %d — Midday Lull (low arrivals)\n", round + 1);
+            printf("  ROUND %d - Midday Lull (low arrivals)\n", round + 1);
         else if (round < 9)
-            printf("  ROUND %d — Afternoon Peak\n", round + 1);
+            printf("  ROUND %d - Afternoon Peak\n", round + 1);
         else
-            printf("  ROUND %d — Evening Closing (no new arrivals)\n", round + 1);
+            printf("  ROUND %d - Evening Closing (no new arrivals)\n", round + 1);
 
         printSeparator('-', 60);
 

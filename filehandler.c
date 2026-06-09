@@ -9,7 +9,7 @@
 static void writeToFile(const char *path, const char *line) {
     FILE *fp = fopen(path, "a");
     if (fp == NULL) {
-        /* Non-fatal: warn but don't crash */
+        /* File doesnt exist */
         printf("  [WARNING] Could not open log file: %s\n", path);
         return;
     }
@@ -24,9 +24,6 @@ void initLogs(void) {
 
     getTimestampStr(ts, sizeof(ts));
 
-    /* ── Create logs directory marker ── */
-    /* On Windows/Linux, attempt to open a file in the logs/ dir.
-       If the directory doesn't exist this will fail, then we warn. */
     fp = fopen(SYSTEM_LOG_PATH, "a");
     if (fp == NULL) {
         printf("  [WARNING] Cannot write to 'logs/' directory.\n");
@@ -138,7 +135,7 @@ void generateReport(const ElectionSystem *sys) {
     fprintf(fp,
             "\n"
             "============================================================\n"
-            "       AUTO ELECTION BOOTH QUEUE MANAGER — SESSION REPORT\n"
+            "       AUTO ELECTION BOOTH QUEUE MANAGER - SESSION REPORT\n"
             "============================================================\n"
             "Report Generated : %s\n"
             "Session Duration : %.1f minutes\n"
