@@ -1,23 +1,4 @@
-/*
- * ============================================================
- *  booth.c  —  Booth Management Implementation
- *  AUTO ELECTION BOOTH QUEUE MANAGER
- * ============================================================
- *
- *  Implements the core intelligence of the system:
- *    • initSystem()        — boot-up all booths + analytics
- *    • findBestBooth()     — greedy load balancing
- *    • assignVoter()       — duplicate check + routing
- *    • processBooth()      — simulate one voter voting
- *    • processAllBooths()  — one "tick" of election day
- *    • drainWaitlist()     — auto-move overflow voters
- *    • displayAllBooths()  — console status table
- *
- *  DSA: Greedy Algorithm for Load Balancing.
- *  Always pick the locally optimal choice (shortest queue).
- *  This doesn't guarantee global optimum but is fast (O(B)).
- * ============================================================
- */
+
 
 #include <stdio.h>
 #include <string.h>
@@ -35,16 +16,7 @@ static const char *DEFAULT_OFFICERS[] = {
     "Officer Vikas"
 };
 
-/* ──────────────────────────────────────────────────────────
-   initSystem()
-   Initialises the entire ElectionSystem:
-     • Sets number of booths (capped at MAX_BOOTHS).
-     • Initialises each booth queue, stats, and metadata.
-     • Opens all booths by default.
-     • Initialises the central waitlist queue.
-     • Initialises the global hash table.
-     • Records session start time in analytics.
-   ────────────────────────────────────────────────────────── */
+
 void initSystem(ElectionSystem *sys, int numBooths) {
     int i;
 
@@ -89,11 +61,7 @@ void initSystem(ElectionSystem *sys, int numBooths) {
     hashInit(&gHashTable);
 }
 
-/* ──────────────────────────────────────────────────────────
-   openBooth() / closeBooth()
-   Toggle a booth's isOpen flag.
-   Closed booths are skipped in findBestBooth().
-   ────────────────────────────────────────────────────────── */
+
 void openBooth(ElectionSystem *sys, int boothIndex) {
     if (boothIndex >= 0 && boothIndex < sys->numBooths) {
         sys->booths[boothIndex].isOpen = TRUE;
@@ -112,26 +80,7 @@ void closeBooth(ElectionSystem *sys, int boothIndex) {
     }
 }
 
-/* ──────────────────────────────────────────────────────────
-   findBestBooth()
-   LOAD BALANCING — Greedy selection.
-   
-   Algorithm:
-     best      = -1
-     minSize   = MAX_QUEUE_SIZE + 1   (sentinel: larger than any queue)
-     minWait   = very large number
 
-     for each open booth i:
-       sz = queueSize(booth[i].queue)
-       if sz < minSize:
-         best = i; minSize = sz; minWait = booth[i].totalWaitTime
-       else if sz == minSize AND booth[i].totalWaitTime < minWait:
-         best = i; minWait = booth[i].totalWaitTime
-     
-     return best   (-1 means no open booth with a free slot)
-   
-   Time Complexity: O(B) — single pass over all B booths.
-   ────────────────────────────────────────────────────────── */
 int findBestBooth(const ElectionSystem *sys) {
     int    best      = -1;
     int    minSize   = MAX_QUEUE_SIZE + 1;
@@ -162,32 +111,7 @@ int findBestBooth(const ElectionSystem *sys) {
     return best;
 }
 
-/* ──────────────────────────────────────────────────────────
-   assignVoter()
-   Main entry point for adding a voter to the system.
-   
-   Full flow:
-     1. Duplicate check via hash table lookup.
-        → Duplicate? Log it, increment counter, return 0.
-     2. Find the best booth via findBestBooth().
-     3. If a booth is available:
-           → enqueue into that booth's queue.
-           → hashInsert (mark as voted).
-           → Update booth peak queue stat.
-           → Update system analytics.
-           → Log arrival.
-           → Return 1.
-     4. If no booth available (all full or all closed):
-           → Check if waitlist has space.
-           → If yes: enqueue to waitlist, log, return 2.
-           → If no: system is completely full, return -1.
-   
-   Return codes:
-     1  = successfully assigned to a booth
-     2  = placed on waitlist
-     0  = duplicate voter (rejected)
-    -1  = system full (booth queues + waitlist all full)
-   ────────────────────────────────────────────────────────── */
+
 int assignVoter(ElectionSystem *sys, Voter v) {
     int bestBooth;
     int sz;          /* Temp queue size for peak tracking */
@@ -267,21 +191,7 @@ int assignVoter(ElectionSystem *sys, Voter v) {
     return -1;
 }
 
-/* ──────────────────────────────────────────────────────────
-   processBooth()
-   Simulates ONE voter completing their ballot at a booth.
-   
-   Steps:
-     1. Dequeue front voter from the booth's queue.
-     2. Mark voter.processed = 1.
-     3. Compute wait time = (now - arrivalTime) in minutes.
-        (For simulation, each processBooth() call ≈ 2 minutes.)
-     4. Update BoothStats and system Analytics.
-     5. Log the processed voter.
-     6. Call drainWaitlist() to fill the freed slot.
-   
-   Returns: 1 if processed, 0 if queue was empty.
-   ────────────────────────────────────────────────────────── */
+
 int processBooth(ElectionSystem *sys, int boothIndex) {
     Voter  v;
     double waitMin;
@@ -333,12 +243,7 @@ int processBooth(ElectionSystem *sys, int boothIndex) {
     return 1;
 }
 
-/* ──────────────────────────────────────────────────────────
-   processAllBooths()
-   Calls processBooth() once for every open booth.
-   Represents one "time tick" of the election day.
-   Booths with empty queues are silently skipped.
-   ────────────────────────────────────────────────────────── */
+
 void processAllBooths(ElectionSystem *sys) {
     int i;
     int anyProcessed = 0;
@@ -355,23 +260,7 @@ void processAllBooths(ElectionSystem *sys) {
     }
 }
 
-/* ──────────────────────────────────────────────────────────
-   drainWaitlist()
-   Moves voters from the central waitlist into booth queues
-   whenever a slot becomes available.
-   
-   Loop:
-     while waitlist is not empty:
-       find best booth
-       if no booth available → break
-       dequeue from waitlist
-       update voter's assignedBooth
-       enqueue to that booth
-       log the transfer
-   
-   This loop continues until either the waitlist is empty
-   or all booths are full again.
-   ────────────────────────────────────────────────────────── */
+
 void drainWaitlist(ElectionSystem *sys) {
     int   bestBooth;
     Voter wv;
@@ -392,11 +281,7 @@ void drainWaitlist(ElectionSystem *sys) {
     }
 }
 
-/* ──────────────────────────────────────────────────────────
-   displayAllBooths()
-   Prints a status table for every booth.
-   Columns: Booth ID | Officer | Status | Queue | Peak
-   ────────────────────────────────────────────────────────── */
+
 void displayAllBooths(const ElectionSystem *sys) {
     int i;
 

@@ -1,35 +1,3 @@
-/*
- * ============================================================
- *  main.c  —  Entry Point & Interactive Menu System
- *  AUTO ELECTION BOOTH QUEUE MANAGER
- * ============================================================
- *
- *  Program flow:
- *
- *    main()
- *      │
- *      ├─ welcomeScreen()      — print startup banner
- *      ├─ getBooth Count()     — user selects how many booths
- *      ├─ initSystem()         — initialise all state
- *      ├─ initLogs()           — create/open log files
- *      │
- *      └─ mainMenu() [loop]
- *            │
- *            ├─ [1] Add Voter Manually   → manualVoterEntry()
- *            ├─ [2] Batch Simulation     → runSimulation()
- *            ├─ [3] Interactive Day Sim  → runInteractiveSimulation()
- *            ├─ [4] Process One Tick     → processAllBooths()
- *            ├─ [5] View All Queues      → showAllQueues()
- *            ├─ [6] Analytics Dashboard  → showDashboard()
- *            ├─ [7] Generate Report      → generateReport()
- *            ├─ [8] Open/Close a Booth   → openBooth()/closeBooth()
- *            ├─ [9] Reset System         → initSystem() again
- *            └─ [0] Exit                 → closeLogs(), exit(0)
- *
- *  Design principle: main.c is only glue code.
- *  No business logic lives here — it delegates to modules.
- * ============================================================
- */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,18 +24,6 @@ void printMenuHeader(void);
 void runSimulation(ElectionSystem *sys, int count);
 void runInteractiveSimulation(ElectionSystem *sys);
 
-/* ──────────────────────────────────────────────────────────
-   main()
-   Program entry point.
-   
-   Steps:
-     1. Seed rand() with time(NULL) for true randomness.
-     2. Show welcome screen.
-     3. Ask user how many booths to set up.
-     4. Initialise the ElectionSystem struct.
-     5. Initialise log files.
-     6. Enter the main menu loop.
-   ────────────────────────────────────────────────────────── */
 int main(void) {
     ElectionSystem sys;
     int            numBooths;
@@ -97,11 +53,6 @@ int main(void) {
     return 0;
 }
 
-/* ──────────────────────────────────────────────────────────
-   welcomeScreen()
-   Displays a decorative startup banner with project info.
-   Uses printBanner() and printSeparator() from utils.c.
-   ────────────────────────────────────────────────────────── */
 void welcomeScreen(void) {
     printf("\n\n");
     printSeparator('*', 60);
@@ -121,12 +72,6 @@ void welcomeScreen(void) {
     printf("\n");
 }
 
-/* ──────────────────────────────────────────────────────────
-   getBoothCount()
-   Prompts the user to enter the number of voting booths.
-   Validates that input is between 1 and MAX_BOOTHS.
-   Returns the valid booth count.
-   ────────────────────────────────────────────────────────── */
 int getBoothCount(void) {
     int n;
 
@@ -145,11 +90,6 @@ int getBoothCount(void) {
     return n;
 }
 
-/* ──────────────────────────────────────────────────────────
-   printMenuHeader()
-   Prints the main menu header with current system stats.
-   Gives the user a quick status overview before every choice.
-   ────────────────────────────────────────────────────────── */
 void printMenuHeader(void) {
     printf("\n");
     printSeparator('=', 60);
@@ -157,16 +97,6 @@ void printMenuHeader(void) {
     printSeparator('=', 60);
 }
 
-/* ──────────────────────────────────────────────────────────
-   mainMenu()
-   The core interactive loop. Runs forever until user exits.
-   Each iteration:
-     1. Clears screen (optional — uses system("cls") on Windows).
-     2. Prints compact status line.
-     3. Prints numbered menu options.
-     4. Reads user choice.
-     5. Dispatches to the appropriate function.
-   ────────────────────────────────────────────────────────── */
 void mainMenu(ElectionSystem *sys) {
     int  choice;
     int  simCount;
@@ -292,21 +222,6 @@ void mainMenu(ElectionSystem *sys) {
     }
 }
 
-/* ──────────────────────────────────────────────────────────
-   manualVoterEntry()
-   Allows the user to type in a voter's details manually.
-   
-   Steps:
-     1. Prompt for Voter ID (alphanumeric, max MAX_ID_LEN-1 chars).
-     2. Prompt for Voter Name.
-     3. Ask voter type: Normal(1) or Priority(2).
-     4. Build a Voter struct and call assignVoter().
-   
-   Input validation:
-     - ID must not be empty.
-     - Name must not be empty.
-     - Type must be 1 or 2.
-   ────────────────────────────────────────────────────────── */
 void manualVoterEntry(ElectionSystem *sys) {
     Voter v;
     int   typeChoice;
@@ -371,11 +286,6 @@ void manualVoterEntry(ElectionSystem *sys) {
     clearInputBuffer();
 }
 
-/* ──────────────────────────────────────────────────────────
-   boothControlMenu()
-   Allows the user to open or close individual booths.
-   Shows current booth status before asking for input.
-   ────────────────────────────────────────────────────────── */
 void boothControlMenu(ElectionSystem *sys) {
     int boothNum;
     int action;   /* 1 = open, 2 = close */

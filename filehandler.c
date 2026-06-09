@@ -1,28 +1,3 @@
-/*
- * ============================================================
- *  filehandler.c  —  File I/O & Logging Implementation
- *  AUTO ELECTION BOOTH QUEUE MANAGER
- * ============================================================
- *
- *  Manages three log files:
- *    logs/system_log.txt   — every arrival and voting event
- *    logs/duplicate_log.txt— every duplicate voter rejection
- *    logs/report.txt       — full end-of-session report
- *
- *  All files opened in APPEND mode ("a") so history accumulates
- *  across multiple runs. Each run is delineated by a session
- *  header written in initLogs() and a footer in closeLogs().
- *
- *  File format design:
- *    Pipe-separated (|) for easy parsing if needed later.
- *    Human-readable timestamps for manual review.
- *
- *  Error handling:
- *    If fopen() fails (e.g., no write permission), the program
- *    prints a warning but continues running — file logging is
- *    non-critical; the console simulation still works.
- * ============================================================
- */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,12 +6,6 @@
 #include "filehandler.h"
 #include "utils.h"
 
-/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   PRIVATE HELPER: writeToFile()
-   Opens a file in append mode, writes one formatted line,
-   then closes it. This "open-write-close" pattern avoids
-   leaving file handles open indefinitely.
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 static void writeToFile(const char *path, const char *line) {
     FILE *fp = fopen(path, "a");
     if (fp == NULL) {
@@ -48,15 +17,6 @@ static void writeToFile(const char *path, const char *line) {
     fclose(fp);
 }
 
-/* ──────────────────────────────────────────────────────────
-   initLogs()
-   Creates the logs directory (via a dummy file creation trick
-   — C standard library has no mkdir(), but the directory
-   must already exist or be created by the user/Makefile).
-   
-   Writes a session-start header to system_log.txt and
-   duplicate_log.txt so each run is clearly delineated.
-   ────────────────────────────────────────────────────────── */
 void initLogs(void) {
     char  ts[24];
     char  line[256];
@@ -94,14 +54,6 @@ void initLogs(void) {
            SYSTEM_LOG_PATH, DUPE_LOG_PATH, REPORT_PATH);
 }
 
-/* ──────────────────────────────────────────────────────────
-   logVoterArrival()
-   Called by assignVoter() every time a voter is accepted
-   into either a booth queue or the waitlist.
-   
-   Line format:
-     [TIMESTAMP] ARRIVE | VoterID | Name | Priority | Destination
-   ────────────────────────────────────────────────────────── */
 void logVoterArrival(const Voter *v, int boothID) {
     char ts[24];
     char line[256];
@@ -126,13 +78,6 @@ void logVoterArrival(const Voter *v, int boothID) {
     writeToFile(SYSTEM_LOG_PATH, line);
 }
 
-/* ──────────────────────────────────────────────────────────
-   logVoterProcessed()
-   Called by processBooth() when a voter finishes voting.
-   
-   Line format:
-     [TIMESTAMP] VOTED  | VoterID | Name | Booth | WaitMin
-   ────────────────────────────────────────────────────────── */
 void logVoterProcessed(const Voter *v, int boothID, double waitMin) {
     char ts[24];
     char line[256];
@@ -150,13 +95,6 @@ void logVoterProcessed(const Voter *v, int boothID, double waitMin) {
     writeToFile(SYSTEM_LOG_PATH, line);
 }
 
-/* ──────────────────────────────────────────────────────────
-   logDuplicate()
-   Called by assignVoter() when a duplicate voter ID is found.
-   
-   Line format:
-     [TIMESTAMP] DUPLICATE | VoterID | Name | Attempt#
-   ────────────────────────────────────────────────────────── */
 void logDuplicate(const Voter *v, int attemptNumber) {
     char ts[24];
     char line[256];
@@ -173,18 +111,6 @@ void logDuplicate(const Voter *v, int attemptNumber) {
     writeToFile(DUPE_LOG_PATH, line);
 }
 
-/* ──────────────────────────────────────────────────────────
-   generateReport()
-   Writes a comprehensive end-of-session analytics report
-   to logs/report.txt.
-   
-   Sections:
-     1. Report header (timestamp, session duration)
-     2. System-wide statistics
-     3. Per-booth statistics table
-     4. Hash table usage note
-     5. Recommendations (based on efficiency scores)
-   ────────────────────────────────────────────────────────── */
 void generateReport(const ElectionSystem *sys) {
     FILE   *fp;
     char    ts[24];
@@ -293,11 +219,6 @@ void generateReport(const ElectionSystem *sys) {
     printf("  [REPORT] Report saved to: %s\n", REPORT_PATH);
 }
 
-/* ──────────────────────────────────────────────────────────
-   closeLogs()
-   Writes a session-end footer to system_log.txt.
-   Call once just before the program exits.
-   ────────────────────────────────────────────────────────── */
 void closeLogs(void) {
     char ts[24];
     char line[256];

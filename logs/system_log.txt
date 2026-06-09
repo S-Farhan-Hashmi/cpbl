@@ -69,3 +69,10 @@ SESSION START : 2026-05-27 10:03:02
 [2026-05-27 10:03:27] ARRIVE  | VT109764     | Vikram Sinha             | PRIORITY | Booth 3
 [2026-05-27 10:03:27] ARRIVE  | VT112512     | Mohammed Patel           | PRIORITY | Booth 4
 [2026-05-27 10:03:27] ARRIVE  | VT111645     | Arjun Mukherjee          | PRIORITY | Booth 5
+
+========================================
+SESSION START : 2026-06-09 11:31:59
+========================================
+[2026-06-09 11:32:22] ARRIVE  | VT123456576  | 8989                     | Normal   | Booth 1
+SESSION END   : 2026-06-09 11:32:35
+========================================

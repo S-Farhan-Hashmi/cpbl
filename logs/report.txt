@@ -33,3 +33,37 @@ RECOMMENDATIONS
                       END OF REPORT
 ============================================================
 
+
+============================================================
+       AUTO ELECTION BOOTH QUEUE MANAGER — SESSION REPORT
+============================================================
+Report Generated : 2026-06-09 11:32:35
+Session Duration : 0.6 minutes
+============================================================
+
+SYSTEM-WIDE STATISTICS
+----------------------
+  Total Voters Arrived    : 1
+  Total Voters Processed  : 0
+  Currently in Queues     : 1
+  Duplicates Detected     : 0
+  Voters via Waitlist     : 0
+  Average Wait Time       : 0.00 minutes
+  Peak Booth Queue Size   : 1
+  Peak Waitlist Size      : 0
+
+PER-BOOTH STATISTICS
+--------------------
+  Booth   Officer               Status  Processed   AvgWait   PeakQ  Effic% 
+  -----   -------               ------  ---------   -------   -----  ------ 
+  1       Officer Ramesh        OPEN    0           0.0       1      0.0   %
+  2       Officer Kavitha       OPEN    0           0.0       0      0.0   %
+
+RECOMMENDATIONS
+---------------
+  System performed efficiently. No major issues detected.
+
+============================================================
+                      END OF REPORT
+============================================================
+

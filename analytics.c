@@ -1,22 +1,4 @@
-/*
- * ============================================================
- *  analytics.c  —  Analytics Dashboard Implementation
- *  AUTO ELECTION BOOTH QUEUE MANAGER
- * ============================================================
- *
- *  Reads accumulated statistics from the ElectionSystem struct
- *  and displays them in a formatted console dashboard.
- *
- *  No calculation is done during voting — all stats are updated
- *  incrementally in booth.c as voters arrive and are processed.
- *  This module only READS and DISPLAYS.
- *
- *  Efficiency Formula:
- *    efficiency = (processed / (processed + queueNow)) * 100
- *    → 100% means all voters who arrived have been processed.
- *    → 0%  means no voters have been processed yet.
- * ============================================================
- */
+
 
 #include <stdio.h>
 #include <time.h>
@@ -25,15 +7,6 @@
 #include "queue.h"
 #include "utils.h"
 
-/* ──────────────────────────────────────────────────────────
-   calculateEfficiency()
-   Returns a 0.0–100.0 efficiency score for one booth.
-   
-   A booth with 50 processed and 10 still waiting scores:
-     (50 / (50 + 10)) * 100 = 83.3%
-   
-   A booth with 0 processed always scores 0.0 (avoid /0).
-   ────────────────────────────────────────────────────────── */
 double calculateEfficiency(const Booth *booth) {
     int processed = booth->stats.votersProcessed;
     int inQueue   = queueSize(&booth->queue);
@@ -43,10 +16,6 @@ double calculateEfficiency(const Booth *booth) {
     return ((double)processed / (double)total) * 100.0;
 }
 
-/* ──────────────────────────────────────────────────────────
-   showSystemSummary()
-   Prints the high-level system-wide statistics panel.
-   ────────────────────────────────────────────────────────── */
 void showSystemSummary(const ElectionSystem *sys) {
     double avgWait = 0.0;
     double sessionMinutes;
@@ -84,13 +53,6 @@ void showSystemSummary(const ElectionSystem *sys) {
     printf("  %-28s : %d\n",   "Active Booths",           sys->numBooths);
 }
 
-/* ──────────────────────────────────────────────────────────
-   showBoothStats()
-   Prints a formatted table of per-booth performance metrics.
-   
-   Columns:
-     Booth | Officer | Open? | Processed | PriorityP | AvgWait | PeakQ | Effic%
-   ────────────────────────────────────────────────────────── */
 void showBoothStats(const ElectionSystem *sys) {
     int    i;
     double avgWait;
@@ -126,10 +88,6 @@ void showBoothStats(const ElectionSystem *sys) {
     }
 }
 
-/* ──────────────────────────────────────────────────────────
-   showAllQueues()
-   Calls displayQueue() for every booth, then shows waitlist.
-   ────────────────────────────────────────────────────────── */
 void showAllQueues(const ElectionSystem *sys) {
     int i;
 
@@ -156,11 +114,6 @@ void showAllQueues(const ElectionSystem *sys) {
     printf("\n");
 }
 
-/* ──────────────────────────────────────────────────────────
-   showDashboard()
-   Master function — prints the full analytics dashboard.
-   Calls: showSystemSummary(), showBoothStats(), showAllQueues().
-   ────────────────────────────────────────────────────────── */
 void showDashboard(const ElectionSystem *sys) {
     printBanner("ANALYTICS DASHBOARD");
     showSystemSummary(sys);
