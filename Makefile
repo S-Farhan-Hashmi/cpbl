@@ -68,6 +68,6 @@ booth.o      : booth.c booth.h queue.h voter.h utils.h filehandler.h
 utils.o      : utils.c utils.h voter.h
 simulation.o : simulation.c booth.h utils.h analytics.h
 analytics.o  : analytics.c analytics.h booth.h queue.h utils.h
-filehandler.o: filehandler.c filehandler.h voter.h booth.h utils.h
+filehandler.o: filehandler.c filehandler.h voter.h booth.h queue.h utils.h
 
 .PHONY: all run clean rebuild logs

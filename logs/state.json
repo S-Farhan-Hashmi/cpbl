@@ -1,0 +1,108 @@
+{
+  "snapshot_time": "2026-07-13 13:14:56",
+  "num_booths": 3,
+  "analytics": {
+    "total_arrived":    5,
+    "total_processed":  0,
+    "in_queues":        5,
+    "duplicates":       0,
+    "waitlist_total":   0,
+    "avg_wait":         0.00,
+    "peak_queue":       2,
+    "peak_waitlist":    0,
+    "session_duration": 0.0
+  },
+  "booths": [
+    {
+      "booth_id":    1,
+      "officer_name": "Officer Ramesh",
+      "is_open":     true,
+      "queue_size":  2,
+      "max_queue":   20,
+      "stats": {
+        "voters_processed":   0,
+        "avg_wait":           0.0,
+        "peak_queue_size":    2,
+        "priority_processed": 0,
+        "efficiency":         0.0
+      },
+      "queue": [
+        {
+          "voter_id": "VT132716",
+          "name": "Priya Joshi",
+          "priority": false,
+          "arrival_time": 1783928696,
+          "wait_time": 0.0,
+          "processed": false
+        },
+        {
+          "voter_id": "VT114606",
+          "name": "Nikhil Das",
+          "priority": false,
+          "arrival_time": 1783928696,
+          "wait_time": 0.0,
+          "processed": false
+        }
+      ]
+    },
+    {
+      "booth_id":    2,
+      "officer_name": "Officer Kavitha",
+      "is_open":     true,
+      "queue_size":  2,
+      "max_queue":   20,
+      "stats": {
+        "voters_processed":   0,
+        "avg_wait":           0.0,
+        "peak_queue_size":    2,
+        "priority_processed": 0,
+        "efficiency":         0.0
+      },
+      "queue": [
+        {
+          "voter_id": "VT109356",
+          "name": "Tarun Gupta",
+          "priority": false,
+          "arrival_time": 1783928696,
+          "wait_time": 0.0,
+          "processed": false
+        },
+        {
+          "voter_id": "VT122746",
+          "name": "Aditya Joshi",
+          "priority": false,
+          "arrival_time": 1783928696,
+          "wait_time": 0.0,
+          "processed": false
+        }
+      ]
+    },
+    {
+      "booth_id":    3,
+      "officer_name": "Officer Suresh",
+      "is_open":     true,
+      "queue_size":  1,
+      "max_queue":   20,
+      "stats": {
+        "voters_processed":   0,
+        "avg_wait":           0.0,
+        "peak_queue_size":    1,
+        "priority_processed": 0,
+        "efficiency":         0.0
+      },
+      "queue": [
+        {
+          "voter_id": "VT115943",
+          "name": "Aditya Tiwari",
+          "priority": false,
+          "arrival_time": 1783928696,
+          "wait_time": 0.0,
+          "processed": false
+        }
+      ]
+    }
+  ],
+  "waitlist_size": 0,
+  "waitlist": [
+  ]
+}

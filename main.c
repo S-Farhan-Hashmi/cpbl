@@ -48,6 +48,9 @@ int main(void)
     printf("  System initialised with %d booth(s).\n", numBooths);
     printf("  All booths are OPEN and ready.\n\n");
 
+    /* Write initial snapshot so Flask shows the empty-but-valid state */
+    writeStateSnapshot(&sys);
+
     /* Enter the interactive menu loop */
     mainMenu(&sys);
 
@@ -139,6 +142,7 @@ void mainMenu(ElectionSystem *sys)
         /* ── [1] Manual voter entry ── */
         case 1:
             manualVoterEntry(sys);
+            writeStateSnapshot(sys);
             break;
 
         /* ── [2] Batch simulation ── */
@@ -151,16 +155,19 @@ void mainMenu(ElectionSystem *sys)
             }
             clearInputBuffer();
             runSimulation(sys, simCount);
+            writeStateSnapshot(sys);
             break;
 
         /* ── [3] Interactive simulation ── */
         case 3:
             runInteractiveSimulation(sys);
+            writeStateSnapshot(sys);
             break;
 
         /* ── [4] Process one tick ── */
         case 4:
             processAllBooths(sys);
+            writeStateSnapshot(sys);
             printf("\n  Press ENTER to return to menu...");
             clearInputBuffer();
             break;
@@ -182,6 +189,7 @@ void mainMenu(ElectionSystem *sys)
         /* ── [7] Generate report file ── */
         case 7:
             generateReport(sys);
+            writeStateSnapshot(sys);
             printf("\n  Press ENTER to return to menu...");
             clearInputBuffer();
             break;
@@ -189,6 +197,7 @@ void mainMenu(ElectionSystem *sys)
         /* ── [8] Booth control ── */
         case 8:
             boothControlMenu(sys);
+            writeStateSnapshot(sys);
             break;
 
         /* ── [9] Reset system ── */
@@ -199,6 +208,7 @@ void mainMenu(ElectionSystem *sys)
                 closeLogs();
                 initSystem(sys, sys->numBooths);
                 initLogs();
+                writeStateSnapshot(sys);   /* snapshot the freshly-reset state */
                 printf("  [RESET] System has been reset. All queues cleared.\n\n");
             }
             else

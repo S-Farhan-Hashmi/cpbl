@@ -2,146 +2,171 @@
 
 ## Overview
 
-`ElectionBoothManager` is a college project that simulates an election-day queue management system for multiple voting booths. It includes:
+`ElectionBoothManager` is a college project that simulates an election-day queue
+management system for multiple voting booths. It demonstrates core data-structures
+and algorithms concepts including:
 
-- A console-based C application for managing booths, voters, and election-day simulation.
-- A browser-based dashboard implemented with a Flask web UI.
-- Persistent logs and reports for analytics and duplicate detection.
+- Circular array queues with O(1) enqueue/dequeue
+- Priority-queue insertion for senior/disabled/pregnant voters
+- Greedy load balancing across multiple booths
+- Hash-table-based duplicate voter detection
+- File I/O with structured text and JSON output
 
-The system demonstrates data structures and algorithms such as queues, hash tables, load balancing, and priority handling.
+---
+
+## Architecture
+
+```
+┌──────────────────────────────────┐        writes
+│   C Console Application          │───────────────► logs/state.json
+│   (election.exe)                 │
+│                                  │
+│  • All queue/booth logic         │
+│  • Single source of truth        │
+│  • Writes state.json on every    │
+│    state-changing action         │
+└──────────────────────────────────┘
+
+                                             reads (every 1.5 s)
+┌──────────────────────────────────┐◄───────────────  logs/state.json
+│   Flask Web Dashboard            │
+│   (web_ui/app.py)                │
+│                                  │
+│  • READ-ONLY view of C state     │
+│  • No queue logic of its own     │
+│  • Never writes to state.json    │
+└──────────────────────────────────┘
+```
+
+### Design Note for Graders
+
+> **The web UI is a live read-only view of the C application's state.**
+>
+> State bridging is implemented via a JSON snapshot file (`logs/state.json`).
+> After every state-changing action in the C menu (add voter, process tick,
+> open/close booth, reset, …) the C program calls `writeStateSnapshot()` in
+> `filehandler.c`, which serialises the full `ElectionSystem` struct to
+> `logs/state.json` using plain `fprintf` (no external library).
+>
+> Flask reads this file on every `/api/state` poll (1.5 s interval) and
+> forwards it to the browser dashboard. Flask never mutates the file.
+>
+> This "snapshot file" pattern is a clean, low-coupling inter-process
+> communication (IPC) approach:
+> - One writer (C), one reader (Flask) — no locking required.
+> - Atomicity guaranteed by write-to-temp-file then `rename()`.
+> - Easy to explain, zero extra dependencies.
+
+---
 
 ## Project Structure
 
-- `main.c` - Program entry point and interactive menu.
-- `booth.c` / `booth.h` - Booth state and queue management.
-- `queue.c` / `queue.h` - Generic queue operations used by booths and waitlists.
-- `simulation.c` - Batch and interactive simulation logic.
-- `analytics.c` / `analytics.h` - Tracking statistics, wait times, and reports.
-- `filehandler.c` / `filehandler.h` - Log and report file I/O.
-- `utils.c` / `utils.h` - Common helper functions.
-- `voter.h` - Voter data definitions, including priority flag.
-- `logs/` - Output files created during execution for system logs and reports.
-- `web_ui/` - Flask dashboard frontend and backend for browser interaction.
+```
+ElectionBoothManager/
+├── main.c            — Entry point, interactive menu, snapshot trigger
+├── booth.c / .h      — Booth state and queue management
+├── queue.c / .h      — Circular array queue operations
+├── simulation.c      — Batch and interactive simulation logic
+├── analytics.c / .h  — Wait-time tracking, dashboard display
+├── filehandler.c / .h— Log I/O + writeStateSnapshot() (JSON bridge)
+├── utils.c / .h      — Common helpers (timestamps, random names, …)
+├── voter.h           — Voter struct + system constants
+├── logs/
+│   ├── state.json        ← Live state written by C, read by Flask
+│   ├── system_log.txt    ← Timestamped voter events
+│   ├── duplicate_log.txt ← Rejected duplicate IDs
+│   └── report.txt        ← Session analytics report
+├── web_ui/
+│   ├── app.py            ← Flask read-only bridge
+│   ├── templates/index.html
+│   └── static/
+│       ├── app.js        ← Polling + DOM rendering
+│       └── style.css
+└── Makefile
+```
 
-## How the System Works
-
-### Console Application
-
-1. Start the program with `main.c`.
-2. User selects the number of voting booths to initialise.
-3. The system creates an `ElectionSystem` state object containing:
-   - booth queues
-   - a global waitlist
-   - analytics counters
-   - duplicate voter tracking
-4. The main menu allows the user to:
-   - add voters manually
-   - run batch or interactive simulations
-   - process one voting tick across all booths
-   - view all queue contents
-   - display analytics
-   - generate a report file
-   - open or close booths
-   - reset the system
-5. Voters are assigned to booths using a greedy load-balancing strategy that prefers the shortest available queue.
-6. Priority voters are handled with higher service priority, and duplicate voter IDs are checked before assignment.
-7. Log files are written to `logs/` to capture duplicate events, system operations, and report output.
-
-### Web UI
-
-The `web_ui/` folder contains a Flask application that mirrors the same queue management concepts in a browser dashboard. It includes:
-
-- A dashboard that shows booth status, queue lengths, and analytics.
-- Controls to initialise the system, add voters, process simulation ticks, and reset the system.
-- A lightweight in-memory model that mirrors the C application using Python classes.
+---
 
 ## Running the Console Application
 
-### Using Make
-
-From the project root:
+### Using Make (recommended)
 
 ```bash
-make
+make          # compile
+./election    # run  (election.exe on Windows)
 ```
-
-Then run:
-
-```bash
-./election
-```
-
-On Windows with MinGW or Git Bash, the binary may be named `election.exe`.
-
-### Common Make Targets
-
-- `make` - build the executable
-- `make run` - build and run immediately
-- `make clean` - remove generated object files and binaries
-- `make rebuild` - clean and build from scratch
 
 ### Without Make
 
-If you do not have `make`, compile manually with GCC:
-
 ```bash
-gcc -Wall -Wextra -std=c99 -g main.c queue.c booth.c utils.c simulation.c analytics.c filehandler.c -o election
-```
-
-Then run:
-
-```bash
+gcc -Wall -Wextra -std=c99 -g \
+    main.c queue.c booth.c utils.c simulation.c analytics.c filehandler.c \
+    -o election
 ./election
 ```
 
+### Common Make Targets
+
+| Target          | Effect                          |
+|-----------------|---------------------------------|
+| `make`          | Build the executable            |
+| `make run`      | Build and run immediately       |
+| `make clean`    | Remove object files and binary  |
+| `make rebuild`  | Clean + build from scratch      |
+
+---
+
 ## Running the Web Dashboard
 
-### Install Dependencies
-
-From the `web_ui/` folder:
+### Install dependencies (once)
 
 ```bash
 cd web_ui
 python -m venv venv
-venv\Scripts\activate   # Windows PowerShell or cmd
+venv\Scripts\activate      # Windows PowerShell
+# source venv/bin/activate  # Linux / macOS
 pip install -r requirements.txt
 ```
 
 ### Start Flask
 
 ```bash
-set FLASK_APP=app.py
-flask run
+python app.py
 ```
 
-On PowerShell use:
+Then open: **http://127.0.0.1:5000**
 
-```powershell
-$env:FLASK_APP = "app.py"
-flask run
-```
+### Typical Demo Flow
 
-Open the browser at:
+1. Open **two terminals** side by side.
+2. **Terminal 1** — run the C application:
+   ```
+   election.exe
+   ```
+3. **Terminal 2** — start Flask:
+   ```
+   cd web_ui && python app.py
+   ```
+4. In the browser, watch the dashboard update automatically as you
+   interact with the C menu (add voters, run simulations, etc.).
 
-```text
-http://127.0.0.1:5000
-```
-
-## Notes
-
-- The Flask UI is a separate interface and does not currently share live state with the compiled C application.
-- Logs are written to `logs/` when the console app runs.
-- The web UI supports up to 5 booths and includes a visual queue dashboard with real-time-like updates.
+---
 
 ## Features
 
-- Multi-booth queue management
-- Priority and regular voter handling
-- Duplicate voter detection
-- Batch and interactive simulation modes
-- Analytics dashboard and report generation
-- Browser-based UI for easier visualization
+- **Multi-booth queue management** — 1–5 configurable booths
+- **Priority voter handling** — priority voters jump to the front of their queue
+- **Duplicate voter detection** — O(1) hash-table lookup; duplicates logged to file
+- **Greedy load balancing** — voters assigned to the shortest open queue
+- **Central waitlist** — overflow queue when all booth queues are full
+- **Batch and interactive simulation modes**
+- **Analytics dashboard** — wait times, efficiency %, peak queue sizes
+- **Report generation** — saved to `logs/report.txt`
+- **Live browser dashboard** — reads real C-program state every 1.5 s
+
+---
 
 ## License
 
-This is a student project. Feel free to inspect and reuse the code for learning purposes.
+This is a student project. Feel free to inspect and reuse the code for
+learning purposes.

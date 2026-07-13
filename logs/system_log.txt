@@ -151,3 +151,49 @@ SESSION START : 2026-06-09 12:12:57
 [2026-06-09 12:13:10] ARRIVE  | VT128069     | Nikhil Kapoor            | PRIORITY | Booth 3
 [2026-06-09 12:13:10] ARRIVE  | VT110899     | Nikhil Patel             | Normal   | Booth 4
 [2026-06-09 12:13:10] ARRIVE  | VT118536     | Nikhil Nair              | Normal   | Booth 5
+
+========================================
+SESSION START : 2026-06-09 19:33:16
+========================================
+[2026-06-09 19:33:29] ARRIVE  | VT116426     | Rekha Verma              | Normal   | Booth 1
+[2026-06-09 19:33:29] ARRIVE  | VT117492     | Nandini Sinha            | Normal   | Booth 2
+[2026-06-09 19:33:29] ARRIVE  | VT129439     | Vijay Mehta              | Normal   | Booth 3
+[2026-06-09 19:33:29] ARRIVE  | VT123227     | Tarun Rao                | Normal   | Booth 4
+[2026-06-09 19:33:29] ARRIVE  | VT109060     | Kavya Patel              | Normal   | Booth 1
+[2026-06-09 19:33:29] ARRIVE  | VT107054     | Rohit Nair               | Normal   | Booth 2
+[2026-06-09 19:33:29] ARRIVE  | VT113606     | Shreya Nair              | Normal   | Booth 3
+[2026-06-09 19:33:29] VOTED   | VT116426     | Rekha Verma              | Booth 1  | 2.0 min
+[2026-06-09 19:33:29] VOTED   | VT117492     | Nandini Sinha            | Booth 2  | 2.0 min
+[2026-06-09 19:33:29] VOTED   | VT129439     | Vijay Mehta              | Booth 3  | 2.0 min
+[2026-06-09 19:33:29] VOTED   | VT123227     | Tarun Rao                | Booth 4  | 2.0 min
+[2026-06-09 19:33:44] ARRIVE  | VT113655     | Priya Shah               | Normal   | Booth 4
+[2026-06-09 19:33:44] ARRIVE  | VT107083     | Arjun Tiwari             | Normal   | Booth 1
+[2026-06-09 19:33:44] ARRIVE  | VT101139     | Harish Patel             | Normal   | Booth 2
+[2026-06-09 19:33:44] ARRIVE  | VT102664     | Harish Desai             | Normal   | Booth 3
+[2026-06-09 19:33:44] ARRIVE  | VT127538     | Harish Saxena            | PRIORITY | Booth 4
+[2026-06-09 19:33:44] ARRIVE  | VT130057     | Anjali Iyer              | PRIORITY | Booth 1
+[2026-06-09 19:33:44] ARRIVE  | VT131803     | Aditya Malhotra          | Normal   | Booth 2
+[2026-06-09 19:33:44] ARRIVE  | VT125037     | Shreya Patel             | Normal   | Booth 3
+[2026-06-09 19:33:44] VOTED   | VT130057     | Anjali Iyer              | Booth 1  | 4.0 min
+[2026-06-09 19:33:44] VOTED   | VT107054     | Rohit Nair               | Booth 2  | 4.2 min
+[2026-06-09 19:33:44] VOTED   | VT113606     | Shreya Nair              | Booth 3  | 4.2 min
+[2026-06-09 19:33:44] VOTED   | VT127538     | Harish Saxena            | Booth 4  | 4.0 min
+SESSION END   : 2026-06-09 19:34:12
+========================================
+
+========================================
+SESSION START : 2026-07-13 13:14:25
+========================================
+SESSION END   : 2026-07-13 13:14:25
+========================================
+
+========================================
+SESSION START : 2026-07-13 13:14:56
+========================================
+[2026-07-13 13:14:56] ARRIVE  | VT132716     | Priya Joshi              | Normal   | Booth 1
+[2026-07-13 13:14:56] ARRIVE  | VT109356     | Tarun Gupta              | Normal   | Booth 2
+[2026-07-13 13:14:56] ARRIVE  | VT115943     | Aditya Tiwari            | Normal   | Booth 3
+[2026-07-13 13:14:56] ARRIVE  | VT114606     | Nikhil Das               | Normal   | Booth 1
+[2026-07-13 13:14:56] ARRIVE  | VT122746     | Aditya Joshi             | Normal   | Booth 2
+SESSION END   : 2026-07-13 13:14:56
+========================================

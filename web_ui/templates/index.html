@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Election Booth Manager — Queue Dashboard</title>
-  <meta name="description" content="Election Booth Queue Management System — real-time simulation using queues, hash tables, and greedy algorithms." />
+  <title>Election Booth Manager — Live Dashboard</title>
+  <meta name="description" content="Live read-only dashboard for the Election Booth Queue Management C application — polls state.json for real-time updates." />
 
   <!-- IBM Plex Sans — clean, neutral, government-grade -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,87 +47,53 @@
     </div>
 
     <div class="header-actions">
-      <button class="btn btn-ghost" id="btn-tick">Process Tick</button>
-      <button class="btn-danger-sm" id="btn-reset">Reset System</button>
+      <span class="readonly-badge">READ-ONLY LIVE VIEW</span>
     </div>
 
   </div>
 </header>
 
+<!-- Status banner: C-app connection state, rendered by app.js -->
+<div id="status-banner" class="hidden"></div>
+
 <!-- ══════════════════════ DASHBOARD ══════════════════════ -->
 <main class="dashboard">
 
-  <!-- ── LEFT: Controls ── -->
+  <!-- ── LEFT: Read-only guide + Waitlist ── -->
   <aside class="panel panel-left">
 
-    <!-- System Setup -->
+    <!-- How to use -->
     <section class="card" id="card-init">
       <div class="card-header">
         <span class="card-icon"></span>
-        <h2>System Setup</h2>
+        <h2>How to Use</h2>
       </div>
       <div class="card-body">
-        <label class="field-label">Number of Booths</label>
-        <div class="booth-selector" id="booth-selector">
-          <button class="bsel" data-n="1">1</button>
-          <button class="bsel" data-n="2">2</button>
-          <button class="bsel active" data-n="3">3</button>
-          <button class="bsel" data-n="4">4</button>
-          <button class="bsel" data-n="5">5</button>
+        <p class="guide-text">
+          This dashboard is a <strong>live read-only view</strong> of the
+          C console application's state.
+        </p>
+        <ol class="guide-steps">
+          <li>
+            <span class="step-num">1</span>
+            Compile &amp; run <code>election.exe</code> from the project
+            root in a terminal.
+          </li>
+          <li>
+            <span class="step-num">2</span>
+            Use the C menu to add voters, run simulations, process ticks,
+            or open / close booths.
+          </li>
+          <li>
+            <span class="step-num">3</span>
+            This dashboard auto-refreshes every&nbsp;1.5&nbsp;s and shows
+            the current state from <code>logs/state.json</code>.
+          </li>
+        </ol>
+        <div class="info-callout">
+          All queue logic lives in the C program. Flask is purely a
+          display layer &mdash; it never writes to state.json.
         </div>
-        <button class="btn btn-primary w-full" id="btn-init">Initialise System</button>
-      </div>
-    </section>
-
-    <!-- Add Voter -->
-    <section class="card" id="card-voter">
-      <div class="card-header">
-        <span class="card-icon"></span>
-        <h2>Add Voter</h2>
-      </div>
-      <div class="card-body">
-        <div class="form-group">
-          <label class="field-label" for="voter-id">Voter ID</label>
-          <input class="form-input" id="voter-id" type="text" placeholder="e.g. VT304821" maxlength="11" autocomplete="off" />
-        </div>
-        <div class="form-group">
-          <label class="field-label" for="voter-name">Full Name</label>
-          <input class="form-input" id="voter-name" type="text" placeholder="e.g. Arjun Sharma" maxlength="49" autocomplete="off" />
-        </div>
-        <div class="form-group">
-          <label class="field-label">Category</label>
-          <div class="radio-group">
-            <label class="radio-option" id="lbl-normal">
-              <input type="radio" name="priority" value="normal" checked />
-              <span class="radio-box"><span class="radio-dot"></span></span>
-              Normal voter
-            </label>
-            <label class="radio-option priority-option" id="lbl-priority">
-              <input type="radio" name="priority" value="priority" />
-              <span class="radio-box"><span class="radio-dot"></span></span>
-              Priority voter (senior / disabled)
-            </label>
-          </div>
-        </div>
-        <button class="btn btn-primary w-full" id="btn-add-voter">Add Voter</button>
-        <div class="result-badge hidden" id="voter-result"></div>
-      </div>
-    </section>
-
-    <!-- Batch Simulation -->
-    <section class="card" id="card-sim">
-      <div class="card-header">
-        <span class="card-icon"></span>
-        <h2>Batch Simulation</h2>
-      </div>
-      <div class="card-body">
-        <label class="field-label">Voters to generate</label>
-        <div class="slider-wrap">
-          <input type="range" class="slider" id="sim-count" min="1" max="50" value="10" />
-          <span class="slider-val" id="sim-count-val">10</span>
-        </div>
-        <button class="btn btn-secondary w-full mt-2" id="btn-simulate">Run Simulation</button>
-        <div class="sim-summary hidden" id="sim-summary"></div>
       </div>
     </section>
 
@@ -151,7 +117,7 @@
   <section class="panel panel-centre">
     <div class="section-title">
       <h2>Live Voting Booth Queue Status</h2>
-      <span class="section-sub" id="tick-label">Tick #0</span>
+      <span class="section-sub">Auto-refreshes every 1.5 s from logs/state.json</span>
     </div>
     <div class="booths-grid" id="booths-grid"></div>
   </section>
@@ -232,22 +198,6 @@
   </aside>
 
 </main>
-
-<!-- Toast container -->
-<div id="toast-container"></div>
-
-<!-- Reset confirmation modal -->
-<div class="modal-overlay hidden" id="modal-reset">
-  <div class="modal-box">
-    <div class="modal-icon"></div>
-    <h3 class="modal-title">Confirm System Reset</h3>
-    <p class="modal-text">All queue data, voter records, and analytics will be permanently cleared. This cannot be undone.</p>
-    <div class="modal-actions">
-      <button class="btn" id="modal-cancel">Cancel</button>
-      <button class="btn btn-danger" id="modal-confirm">Reset System</button>
-    </div>
-  </div>
-</div>
 
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
