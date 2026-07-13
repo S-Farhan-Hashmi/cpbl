@@ -48,6 +48,59 @@ LAST_NAMES = [
 activity_log = []
 
 # ─────────────────────────────────────────────────────────────
+# TIME-SERIES HISTORY (rolling, in-memory — for charts)
+# Keeps the last HISTORY_MAX snapshots (one per tick)
+# ─────────────────────────────────────────────────────────────
+HISTORY_MAX = 60   # rolling window of 60 ticks
+
+class HistoryStore:
+    def __init__(self):
+        self.snapshots = deque(maxlen=HISTORY_MAX)  # [{tick, queues, timestamp}]
+        self.wait_samples = []                       # raw wait-time values (all-time)
+
+    def record_tick(self, system: 'ElectionSystem'):
+        self.snapshots.append({
+            "tick":      system.tick_count,
+            "timestamp": datetime.now().strftime("%H:%M:%S"),
+            "queues":    [b.queue_size() for b in system.booths],
+        })
+
+    def record_processed(self, wait_min: float):
+        self.wait_samples.append(round(wait_min, 1))
+        if len(self.wait_samples) > 500:
+            self.wait_samples = self.wait_samples[-500:]
+
+    def queue_history(self, num_booths):
+        """Returns {labels:[...], datasets:[{label, data:[...]}]}"""
+        labels   = [s["timestamp"] for s in self.snapshots]
+        datasets = []
+        for i in range(num_booths):
+            datasets.append({
+                "label": f"Booth {i+1}",
+                "data":  [s["queues"][i] if i < len(s["queues"]) else 0
+                          for s in self.snapshots]
+            })
+        return {"labels": labels, "datasets": datasets}
+
+    def wait_distribution(self):
+        """Returns histogram buckets {labels, counts}."""
+        buckets = [0, 5, 10, 15, 20, 30, 45, 60]
+        labels  = [f"{buckets[i]}-{buckets[i+1]}m" for i in range(len(buckets)-1)] + ["60m+"]
+        counts  = [0] * len(labels)
+        for w in self.wait_samples:
+            placed = False
+            for i in range(len(buckets)-1):
+                if w < buckets[i+1]:
+                    counts[i] += 1
+                    placed = True
+                    break
+            if not placed:
+                counts[-1] += 1
+        return {"labels": labels, "counts": counts}
+
+history = HistoryStore()
+
+# ─────────────────────────────────────────────────────────────
 # ELECTION SYSTEM STATE (In-Memory, mirrors C structs)
 # ─────────────────────────────────────────────────────────────
 class Voter:
@@ -267,6 +320,9 @@ class ElectionSystem:
         self.analytics.total_voters_processed += 1
         self.analytics.total_wait_time_all    += voter.wait_time
 
+        # Record for wait-time histogram
+        history.record_processed(voter.wait_time)
+
         _log(f"VOTED: {voter.name} finished at Booth {booth.booth_id} | Wait: {voter.wait_time:.1f} min",
              "info")
 
@@ -418,11 +474,25 @@ def api_simulate():
 @app.route("/api/tick", methods=["POST"])
 def api_tick():
     processed = sys_state.process_all_booths()
+    # Snapshot queue lengths for chart history
+    history.record_tick(sys_state)
     return jsonify({
         "ok":       True,
         "processed": processed,
         "system":   sys_state.to_dict()
     })
+
+
+@app.route("/api/history")
+def api_history():
+    """Returns rolling queue-length time-series for Chart.js line chart."""
+    return jsonify(history.queue_history(sys_state.num_booths))
+
+
+@app.route("/api/wait_distribution")
+def api_wait_distribution():
+    """Returns wait-time histogram buckets for Chart.js bar chart."""
+    return jsonify(history.wait_distribution())
 
 
 @app.route("/api/booth/<int:booth_id>/toggle", methods=["POST"])
@@ -445,10 +515,11 @@ def api_log():
 
 @app.route("/api/reset", methods=["POST"])
 def api_reset():
-    global sys_state, activity_log
+    global sys_state, activity_log, history
     num_booths  = sys_state.num_booths
     sys_state   = ElectionSystem(num_booths)
     activity_log = []
+    history      = HistoryStore()
     _log(f"RESET: System reset with {num_booths} booth(s)", "warning")
     return jsonify({"ok": True, "system": sys_state.to_dict()})
 

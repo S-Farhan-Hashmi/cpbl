@@ -10,6 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
 
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
@@ -47,12 +50,33 @@
     </div>
 
     <div class="header-actions">
-      <button class="btn btn-ghost" id="btn-tick">Process Tick</button>
-      <button class="btn-danger-sm" id="btn-reset">Reset System</button>
+      <button class="btn btn-ghost" id="btn-tick">⚡ Process Tick</button>
+      <button class="btn-danger-sm" id="btn-reset">↺ Reset</button>
     </div>
 
   </div>
 </header>
+
+<!-- ══════════════════════ SIMULATION CONTROL BAR ══════════════════════ -->
+<div class="sim-control-bar" id="sim-control-bar">
+  <div class="sim-control-inner">
+    <span class="sim-ctrl-label">Auto Simulation</span>
+    <div class="sim-ctrl-group">
+      <button class="sim-btn sim-btn-play" id="btn-play" title="Play">▶ Play</button>
+      <button class="sim-btn sim-btn-pause hidden" id="btn-pause" title="Pause">⏸ Pause</button>
+      <button class="sim-btn sim-btn-step" id="btn-step" title="Step one tick">Step →</button>
+    </div>
+    <div class="sim-speed-wrap">
+      <span class="sim-ctrl-label">Speed</span>
+      <input type="range" id="sim-speed" class="slider sim-speed-slider" min="1" max="5" value="2" />
+      <span class="slider-val sim-speed-val" id="sim-speed-val">2×</span>
+    </div>
+    <div class="sim-status" id="sim-status">
+      <span class="sim-status-dot idle" id="sim-dot"></span>
+      <span id="sim-status-text">Idle</span>
+    </div>
+  </div>
+</div>
 
 <!-- ══════════════════════ DASHBOARD ══════════════════════ -->
 <main class="dashboard">
@@ -147,13 +171,43 @@
 
   </aside>
 
-  <!-- ── CENTRE: Live booth view ── -->
+  <!-- ── CENTRE: Live booth view + Charts ── -->
   <section class="panel panel-centre">
+
+    <!-- Live booth lanes -->
     <div class="section-title">
       <h2>Live Voting Booth Queue Status</h2>
       <span class="section-sub" id="tick-label">Tick #0</span>
     </div>
     <div class="booths-grid" id="booths-grid"></div>
+
+    <!-- Charts row -->
+    <div class="charts-row">
+
+      <!-- Queue length line chart -->
+      <div class="chart-card" id="chart-card-queue">
+        <div class="chart-card-header">
+          <span class="chart-title">Queue Length Over Time</span>
+          <span class="chart-sub">rolling window · per booth</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-queue-line" aria-label="Queue length chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Wait time distribution bar chart -->
+      <div class="chart-card" id="chart-card-wait">
+        <div class="chart-card-header">
+          <span class="chart-title">Wait Time Distribution</span>
+          <span class="chart-sub">processed voters · minutes</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-wait-bar" aria-label="Wait time histogram"></canvas>
+        </div>
+      </div>
+
+    </div><!-- /.charts-row -->
+
   </section>
 
   <!-- ── RIGHT: Analytics + Log ── -->
