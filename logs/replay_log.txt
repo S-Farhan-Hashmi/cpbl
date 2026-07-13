@@ -1,0 +1,22 @@
+
+########################################
+REPLAY SESSION START : 2026-07-13 13:35:04
+########################################
+SEQ:0001 | [2026-07-13 13:35:04] | BATCH_SIM_START  | count=10 lambda=5.0
+SEQ:0002 | [2026-07-13 13:35:04] | ARRIVE           | VT117522 | Rahul Ghosh | Booth 1
+SEQ:0003 | [2026-07-13 13:35:04] | ARRIVE_PRIORITY  | VT106232 | Amit Bose | PRIORITY-HEAP
+SEQ:0004 | [2026-07-13 13:35:04] | ARRIVE           | VT119680 | Mohammed Sinha | Booth 2
+SEQ:0005 | [2026-07-13 13:35:04] | ARRIVE           | VT126181 | Rohit Bose | Booth 3
+SEQ:0006 | [2026-07-13 13:35:04] | ARRIVE           | VT102633 | Shreya Reddy | Booth 1
+SEQ:0007 | [2026-07-13 13:35:04] | ARRIVE_PRIORITY  | VT131613 | Amit Reddy | PRIORITY-HEAP
+SEQ:0008 | [2026-07-13 13:35:04] | ARRIVE           | VT101536 | Mohammed Malhotra | Booth 2
+SEQ:0009 | [2026-07-13 13:35:04] | ARRIVE_PRIORITY  | VT108198 | Deepa Singh | PRIORITY-HEAP
+SEQ:0010 | [2026-07-13 13:35:04] | ARRIVE           | VT132027 | Mohammed Pillai | Booth 3
+SEQ:0011 | [2026-07-13 13:35:04] | ARRIVE           | VT111126 | Vikram Bose | Booth 1
+SEQ:0012 | [2026-07-13 13:35:04] | TICK             | Heap=3 WL=0
+SEQ:0013 | [2026-07-13 13:35:04] | VOTED            | VT106232 | Amit Bose | Booth 1 | 2.0 min | PRIORITY
+SEQ:0014 | [2026-07-13 13:35:04] | VOTED            | VT108198 | Deepa Singh | Booth 2 | 2.0 min | PRIORITY
+SEQ:0015 | [2026-07-13 13:35:04] | VOTED            | VT131613 | Amit Reddy | Booth 3 | 2.0 min | PRIORITY
+########################################
+REPLAY SESSION END : 2026-07-13 13:35:04
+########################################

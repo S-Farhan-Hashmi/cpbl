@@ -5,32 +5,43 @@
 #include "voter.h"
 #include "booth.h"
 
+/* ── Log / report file paths ── */
 #define LOG_DIR          "logs"
 #define SYSTEM_LOG_PATH  "logs/system_log.txt"
 #define DUPE_LOG_PATH    "logs/duplicate_log.txt"
 #define REPORT_PATH      "logs/report.txt"
-#define STATE_JSON_PATH  "logs/state.json"
 
+/* ── Persistence file paths ── */
+#define SAVE_PATH        "logs/session_save.json"
+#define REPLAY_LOG_PATH  "logs/replay_log.txt"
+
+/* ── Original logging functions ── */
 void initLogs(void);
-
 void logVoterArrival(const Voter *v, int boothID);
-
 void logVoterProcessed(const Voter *v, int boothID, double waitMin);
-
 void logDuplicate(const Voter *v, int attemptNumber);
-
 void generateReport(const ElectionSystem *sys);
-
 void closeLogs(void);
 
-/*
- * writeStateSnapshot() - Serialize the full ElectionSystem state to
- * logs/state.json so the Flask web dashboard can display live data.
- * Call this after every state-changing action in the main menu loop.
- *
- * NOTE: The web UI is a live read-only view of the C application's
- * state. Flask never writes to this file — only the C program does.
+/* ── Replay event logging ──
+ * Appends one line to the replay log with an auto-incrementing sequence
+ * number.  eventType is a short tag (e.g. "ARRIVE", "VOTED", "TICK").
+ * detail is any additional freeform text to record.
  */
-void writeStateSnapshot(const ElectionSystem *sys);
+void logReplayEvent(const char *eventType, const char *detail);
 
-#endif 
+/* ── Session persistence ──
+ * saveSession  : serialise full ElectionSystem to SAVE_PATH (text/JSON-style).
+ * loadSession  : deserialise from SAVE_PATH and overwrite *sys.
+ *                Returns 1 on success, 0 on failure.
+ */
+int saveSession(const ElectionSystem *sys);
+int loadSession(ElectionSystem *sys);
+
+/* ── Replay playback ──
+ * Opens REPLAY_LOG_PATH and steps through every recorded event,
+ * printing each one and waiting for the user to press ENTER.
+ */
+void replaySession(void);
+
+#endif /* FILEHANDLER_H */

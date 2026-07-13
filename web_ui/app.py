@@ -1,176 +1,338 @@
 """
-AUTO ELECTION BOOTH QUEUE MANAGER — Flask Web Dashboard
-=========================================================
-READ-ONLY live view of the C application's state.
-
-Architecture
-------------
-The C console application is the single source of truth.  After every
-state-changing action (add voter, tick, open/close booth, reset, …) the
-C program serialises its ElectionSystem to  logs/state.json  using the
-writeStateSnapshot() function in filehandler.c.
-
-This Flask app ONLY reads that file.  It never writes to it or mutates
-the C program's data in any way.  This design is intentional:
-
-  • Clean separation of concerns — C handles all queue logic, Python
-    handles only HTTP serving and HTML templating.
-  • Zero synchronisation bugs — there is one writer (C) and one reader
-    (Flask), so no locking is needed beyond the temp-then-rename trick
-    used by writeStateSnapshot().
-  • Explainable to a grader — "the web UI is a live read-only view of
-    the C application's state, bridged through a JSON snapshot file."
-
-Run order
----------
-1. Start the C app:   ./election          (or election.exe on Windows)
-2. Use the C menu to add voters, run simulations, etc.
-3. Start Flask:       python app.py       (in this directory)
-4. Open browser:      http://127.0.0.1:5000
-
-Flask polls /api/state every 1.5 s on the frontend; each call re-reads
-logs/state.json so the dashboard reflects real C-program state within
-about 1.5 seconds of each C action.
+AUTO ELECTION BOOTH QUEUE MANAGER — Flask Web UI
+==================================================
+Python backend that mirrors the C data structures and logic,
+rendered beautifully in a browser-based dashboard.
 """
 
-import json
-import os
+from flask import Flask, render_template, request, jsonify, redirect, url_for
+import random
+import string
 import time
+import math
 from datetime import datetime
-from flask import Flask, render_template, jsonify
+from collections import deque
 
 app = Flask(__name__)
 
 # ─────────────────────────────────────────────────────────────
-# PATH TO THE JSON SNAPSHOT WRITTEN BY THE C PROGRAM
+# CONSTANTS (mirrors voter.h)
 # ─────────────────────────────────────────────────────────────
-# Resolve relative to the project root (one level up from web_ui/).
-_PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-STATE_JSON_PATH = os.path.join(_PROJECT_ROOT, "logs", "state.json")
+MAX_BOOTHS     = 5
+MAX_QUEUE_SIZE = 20
+MAX_WAITLIST   = 100
+MAX_VOTERS     = 500
+
+DEFAULT_OFFICERS = [
+    "Officer Ramesh",
+    "Officer Kavitha",
+    "Officer Suresh",
+    "Officer Anjali",
+    "Officer Vikas"
+]
+
+FIRST_NAMES = [
+    "Aarav", "Aisha", "Arjun", "Priya", "Rohan", "Sita", "Vikram", "Meera",
+    "Karan", "Ananya", "Suresh", "Pooja", "Rahul", "Neha", "Amit", "Divya",
+    "Ravi", "Sunita", "Manoj", "Kavya", "Deepak", "Sonal", "Ajay", "Ritika",
+    "Vishal", "Anjali", "Pankaj", "Shreya", "Nikhil", "Pallavi"
+]
+
+LAST_NAMES = [
+    "Sharma", "Verma", "Singh", "Patel", "Gupta", "Mehta", "Kumar", "Joshi",
+    "Rao", "Nair", "Iyer", "Reddy", "Tiwari", "Malhotra", "Bose", "Das",
+    "Chatterjee", "Mishra", "Pandey", "Kapoor", "Shah", "Desai", "Pillai", "Naidu"
+]
+
+# Activity log for the UI
+activity_log = []
 
 # ─────────────────────────────────────────────────────────────
-# SMALL LOCAL ACTIVITY LOG
-# (We append UI-visible events here so the activity feed is not empty
-#  even when state.json hasn't changed. It never modifies C state.)
+# ELECTION SYSTEM STATE (In-Memory, mirrors C structs)
 # ─────────────────────────────────────────────────────────────
-_activity_log = []
-_last_snapshot_stats = {}   # used to detect changes and generate log entries
+class Voter:
+    def __init__(self, voter_id, name, priority=False):
+        self.voter_id      = voter_id
+        self.name          = name
+        self.priority      = priority   # True = senior/disabled/pregnant
+        self.arrival_time  = time.time()
+        self.assigned_booth = -1
+        self.wait_time     = 0.0
+        self.processed     = False
+
+    def to_dict(self):
+        return {
+            "voter_id":      self.voter_id,
+            "name":          self.name,
+            "priority":      self.priority,
+            "arrival_time":  datetime.fromtimestamp(self.arrival_time).strftime("%H:%M:%S"),
+            "assigned_booth": self.assigned_booth,
+            "wait_time":     round(self.wait_time, 1),
+            "processed":     self.processed
+        }
 
 
-def _log(message, level="info"):
-    """Append to the local activity log (keep last 100 entries)."""
+class BoothStats:
+    def __init__(self):
+        self.voters_processed   = 0
+        self.total_wait_time    = 0.0
+        self.peak_queue_size    = 0
+        self.priority_processed = 0
+
+    def avg_wait(self):
+        if self.voters_processed == 0:
+            return 0.0
+        return self.total_wait_time / self.voters_processed
+
+
+class Booth:
+    def __init__(self, booth_id, officer_name):
+        self.booth_id     = booth_id
+        self.officer_name = officer_name
+        self.is_open      = True
+        self.queue        = deque()   # front = left, rear = right
+        self.stats        = BoothStats()
+
+    def queue_size(self):
+        return len(self.queue)
+
+    def is_full(self):
+        return len(self.queue) >= MAX_QUEUE_SIZE
+
+    def is_empty(self):
+        return len(self.queue) == 0
+
+    def efficiency(self):
+        processed = self.stats.voters_processed
+        in_queue  = self.queue_size()
+        total     = processed + in_queue
+        if total == 0:
+            return 0.0
+        return (processed / total) * 100.0
+
+    def to_dict(self):
+        return {
+            "booth_id":     self.booth_id,
+            "officer_name": self.officer_name,
+            "is_open":      self.is_open,
+            "queue_size":   self.queue_size(),
+            "queue":        [v.to_dict() for v in self.queue],
+            "max_queue":    MAX_QUEUE_SIZE,
+            "stats": {
+                "voters_processed":   self.stats.voters_processed,
+                "avg_wait":           round(self.stats.avg_wait(), 1),
+                "peak_queue_size":    self.stats.peak_queue_size,
+                "priority_processed": self.stats.priority_processed,
+                "efficiency":         round(self.efficiency(), 1)
+            }
+        }
+
+
+class Analytics:
+    def __init__(self):
+        self.total_voters_arrived   = 0
+        self.total_voters_processed = 0
+        self.duplicates_detected    = 0
+        self.waitlist_count         = 0
+        self.total_wait_time_all    = 0.0
+        self.peak_queue_size        = 0
+        self.peak_waitlist_size     = 0
+        self.session_start          = time.time()
+
+    def avg_wait(self):
+        if self.total_voters_processed == 0:
+            return 0.0
+        return self.total_wait_time_all / self.total_voters_processed
+
+    def session_duration_min(self):
+        return (time.time() - self.session_start) / 60.0
+
+    def to_dict(self):
+        return {
+            "total_arrived":   self.total_voters_arrived,
+            "total_processed": self.total_voters_processed,
+            "duplicates":      self.duplicates_detected,
+            "waitlist_total":  self.waitlist_count,
+            "avg_wait":        round(self.avg_wait(), 2),
+            "peak_queue":      self.peak_queue_size,
+            "peak_waitlist":   self.peak_waitlist_size,
+            "session_start":   datetime.fromtimestamp(self.session_start).strftime("%Y-%m-%d %H:%M:%S"),
+            "session_duration": round(self.session_duration_min(), 1),
+            "in_queues":       self.total_voters_arrived - self.total_voters_processed,
+        }
+
+
+class ElectionSystem:
+    def __init__(self, num_booths):
+        self.num_booths = min(max(num_booths, 1), MAX_BOOTHS)
+        self.booths     = [
+            Booth(i + 1, DEFAULT_OFFICERS[i])
+            for i in range(self.num_booths)
+        ]
+        self.waitlist   = deque()
+        self.analytics  = Analytics()
+        self.voted_ids  = set()   # Hash table (Python set = O(1) lookup)
+        self.tick_count = 0
+
+    def find_best_booth(self):
+        """Greedy load balancing — pick the open booth with shortest queue."""
+        best      = -1
+        min_size  = MAX_QUEUE_SIZE + 1
+        min_wait  = float('inf')
+
+        for i, booth in enumerate(self.booths):
+            if not booth.is_open or booth.is_full():
+                continue
+            sz = booth.queue_size()
+            wt = booth.stats.total_wait_time
+            if sz < min_size or (sz == min_size and wt < min_wait):
+                best     = i
+                min_size = sz
+                min_wait = wt
+
+        return best
+
+    def assign_voter(self, voter):
+        """
+        Returns:
+          1  = assigned to booth
+          2  = placed in waitlist
+          0  = duplicate
+         -1  = system full
+        """
+        # Duplicate check
+        if voter.voter_id in self.voted_ids:
+            self.analytics.duplicates_detected += 1
+            _log(f"DUPLICATE: {voter.name} ({voter.voter_id}) rejected", "danger")
+            return 0
+
+        best = self.find_best_booth()
+
+        if best != -1:
+            voter.assigned_booth = best
+            self.booths[best].queue.append(voter)
+            self.voted_ids.add(voter.voter_id)
+
+            sz = self.booths[best].queue_size()
+            if sz > self.booths[best].stats.peak_queue_size:
+                self.booths[best].stats.peak_queue_size = sz
+            if sz > self.analytics.peak_queue_size:
+                self.analytics.peak_queue_size = sz
+
+            self.analytics.total_voters_arrived += 1
+            _log(f"ASSIGNED: {voter.name} ({voter.voter_id}) -> Booth {best+1} [Queue: {sz}]",
+                 "success", "priority" if voter.priority else "normal")
+            return 1
+
+        # Try waitlist
+        if len(self.waitlist) < MAX_WAITLIST:
+            voter.assigned_booth = -1
+            self.waitlist.append(voter)
+            self.voted_ids.add(voter.voter_id)
+
+            self.analytics.total_voters_arrived += 1
+            self.analytics.waitlist_count += 1
+
+            wl_sz = len(self.waitlist)
+            if wl_sz > self.analytics.peak_waitlist_size:
+                self.analytics.peak_waitlist_size = wl_sz
+
+            _log(f"WAITLIST: {voter.name} ({voter.voter_id}) [WL size: {wl_sz}]", "warning")
+            return 2
+
+        _log(f"FULL: {voter.name} ({voter.voter_id}) rejected -- system at capacity", "danger")
+        return -1
+
+    def process_booth(self, booth_index):
+        """Process (dequeue) one voter from a booth. Returns True if processed."""
+        if booth_index < 0 or booth_index >= self.num_booths:
+            return False
+        booth = self.booths[booth_index]
+        if not booth.is_open or booth.is_empty():
+            return False
+
+        voter = booth.queue.popleft()
+        voter.processed = True
+
+        now      = time.time()
+        wait_min = (now - voter.arrival_time) / 60.0
+        wait_min += 2.0 * (booth.stats.voters_processed + 1)
+        voter.wait_time = max(wait_min, 0.0)
+
+        booth.stats.voters_processed   += 1
+        booth.stats.total_wait_time    += voter.wait_time
+        if voter.priority:
+            booth.stats.priority_processed += 1
+
+        self.analytics.total_voters_processed += 1
+        self.analytics.total_wait_time_all    += voter.wait_time
+
+        _log(f"VOTED: {voter.name} finished at Booth {booth.booth_id} | Wait: {voter.wait_time:.1f} min",
+             "info")
+
+        self.drain_waitlist()
+        return True
+
+    def process_all_booths(self):
+        """One time tick — process one voter per open booth."""
+        self.tick_count += 1
+        processed = 0
+        for i in range(self.num_booths):
+            if self.process_booth(i):
+                processed += 1
+        _log(f"TICK #{self.tick_count}: Processed {processed} voter(s) across all booths", "info")
+        return processed
+
+    def drain_waitlist(self):
+        """Move voters from waitlist to available booth slots."""
+        moved = 0
+        while self.waitlist:
+            best = self.find_best_booth()
+            if best == -1:
+                break
+            voter = self.waitlist.popleft()
+            voter.assigned_booth = best
+            self.booths[best].queue.append(voter)
+            _log(f"WAITLIST->BOOTH: {voter.name} moved to Booth {best+1}", "info")
+            moved += 1
+        return moved
+
+    def to_dict(self):
+        return {
+            "num_booths": self.num_booths,
+            "booths":     [b.to_dict() for b in self.booths],
+            "waitlist":   [v.to_dict() for v in self.waitlist],
+            "waitlist_size": len(self.waitlist),
+            "analytics":  self.analytics.to_dict(),
+            "tick_count": self.tick_count,
+        }
+
+
+# ─────────────────────────────────────────────────────────────
+# GLOBAL STATE
+# ─────────────────────────────────────────────────────────────
+sys_state: ElectionSystem = ElectionSystem(3)   # Default 3 booths
+
+
+def _log(message, level="info", voter_type=None):
+    """Append to the global activity log (keep last 100 entries)."""
     entry = {
-        "time":    datetime.now().strftime("%H:%M:%S"),
-        "message": message,
-        "level":   level,
+        "time":       datetime.now().strftime("%H:%M:%S"),
+        "message":    message,
+        "level":      level,
+        "voter_type": voter_type
     }
-    _activity_log.append(entry)
-    if len(_activity_log) > 100:
-        _activity_log.pop(0)
+    activity_log.append(entry)
+    if len(activity_log) > 100:
+        activity_log.pop(0)
 
 
-# ─────────────────────────────────────────────────────────────
-# STATE READER
-# ─────────────────────────────────────────────────────────────
-def _read_state():
-    """
-    Read and return the parsed JSON from logs/state.json.
-    Returns a dict with a 'source' key indicating where data came from:
-      'c_program'  — successfully read live data from the C app
-      'no_file'    — state.json doesn't exist yet (C app not started)
-      'parse_error'— file exists but JSON is malformed (write in progress?)
-    """
-    if not os.path.exists(STATE_JSON_PATH):
-        return _empty_state("no_file")
-
-    try:
-        with open(STATE_JSON_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        data["source"] = "c_program"
-        # Augment each voter's arrival_time with a human-readable string
-        _humanise_times(data)
-        _detect_changes(data)
-        return data
-    except (json.JSONDecodeError, IOError):
-        # File may be mid-write (shouldn't happen with temp-rename but be safe)
-        return _empty_state("parse_error")
-
-
-def _humanise_times(data):
-    """Convert Unix timestamps → HH:MM:SS strings in place."""
-    for booth in data.get("booths", []):
-        for voter in booth.get("queue", []):
-            ts = voter.get("arrival_time", 0)
-            if isinstance(ts, (int, float)) and ts > 0:
-                voter["arrival_time_str"] = datetime.fromtimestamp(ts).strftime("%H:%M:%S")
-            else:
-                voter["arrival_time_str"] = "--:--:--"
-    for voter in data.get("waitlist", []):
-        ts = voter.get("arrival_time", 0)
-        if isinstance(ts, (int, float)) and ts > 0:
-            voter["arrival_time_str"] = datetime.fromtimestamp(ts).strftime("%H:%M:%S")
-        else:
-            voter["arrival_time_str"] = "--:--:--"
-
-
-def _detect_changes(data):
-    """Compare new state against last known state and emit log lines."""
-    global _last_snapshot_stats
-    a = data.get("analytics", {})
-
-    prev_arrived   = _last_snapshot_stats.get("total_arrived",   -1)
-    prev_processed = _last_snapshot_stats.get("total_processed", -1)
-    prev_dupes     = _last_snapshot_stats.get("duplicates",       0)
-
-    new_arrived   = a.get("total_arrived",   0)
-    new_processed = a.get("total_processed", 0)
-    new_dupes     = a.get("duplicates",       0)
-
-    if prev_arrived == -1:
-        # First read
-        _log(f"Dashboard connected to C app snapshot ({data.get('snapshot_time', '?')})", "success")
-    else:
-        delta_arrived   = new_arrived   - prev_arrived
-        delta_processed = new_processed - prev_processed
-        delta_dupes     = new_dupes     - prev_dupes
-
-        if delta_arrived > 0:
-            _log(f"C app: {delta_arrived} new voter(s) arrived (total {new_arrived})", "success")
-        if delta_processed > 0:
-            _log(f"C app: {delta_processed} voter(s) voted (total {new_processed})", "info")
-        if delta_dupes > 0:
-            _log(f"C app: {delta_dupes} duplicate(s) rejected (total {new_dupes})", "danger")
-
-    _last_snapshot_stats = {
-        "total_arrived":   new_arrived,
-        "total_processed": new_processed,
-        "duplicates":      new_dupes,
-    }
-
-
-def _empty_state(source):
-    """Return a zeroed-out state dict used when state.json is absent."""
-    return {
-        "source":       source,
-        "snapshot_time": None,
-        "num_booths":   0,
-        "analytics": {
-            "total_arrived":    0,
-            "total_processed":  0,
-            "in_queues":        0,
-            "duplicates":       0,
-            "waitlist_total":   0,
-            "avg_wait":         0.0,
-            "peak_queue":       0,
-            "peak_waitlist":    0,
-            "session_duration": 0.0,
-        },
-        "booths":        [],
-        "waitlist":      [],
-        "waitlist_size": 0,
-        # tick_count is not tracked by the C app, use 0 as placeholder
-        "tick_count":    0,
-    }
+def generate_random_voter():
+    """Generate a randomised Voter (mirrors simulation.c)."""
+    vid      = "VT" + "".join(random.choices(string.digits, k=6))
+    name     = random.choice(FIRST_NAMES) + " " + random.choice(LAST_NAMES)
+    priority = random.random() < 0.25   # 25% chance
+    return Voter(vid, name, priority)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -178,56 +340,119 @@ def _empty_state(source):
 # ─────────────────────────────────────────────────────────────
 @app.route("/")
 def index():
-    """
-    Serve the dashboard HTML.  Pass the current state so the page has
-    data on first load (avoids a flash of empty content before JS polls).
-    """
-    state = _read_state()
-    return render_template("index.html", state=state)
+    return render_template("index.html", state=sys_state.to_dict())
 
 
 @app.route("/api/state")
 def api_state():
-    """
-    JSON endpoint polled by app.js every 1.5 s.
-    Returns the C program's current state plus the local activity log.
-    Shape is identical to what the old Python simulation returned so the
-    frontend JavaScript requires minimal changes.
-    """
-    state = _read_state()
-
-    # Build the 'system' envelope that app.js expects
-    system = {
-        "num_booths":    state.get("num_booths", 0),
-        "booths":        state.get("booths", []),
-        "waitlist":      state.get("waitlist", []),
-        "waitlist_size": state.get("waitlist_size", 0),
-        "analytics":     state.get("analytics", {}),
-        "tick_count":    state.get("tick_count", 0),
-        "source":        state.get("source", "unknown"),
-        "snapshot_time": state.get("snapshot_time"),
-    }
-
     return jsonify({
-        "system": system,
-        "log":    list(reversed(_activity_log[-30:])),
+        "system": sys_state.to_dict(),
+        "log":    list(reversed(activity_log[-30:]))
     })
+
+
+@app.route("/api/init", methods=["POST"])
+def api_init():
+    global sys_state, activity_log
+    data       = request.get_json(force=True)
+    num_booths = int(data.get("num_booths", 3))
+    sys_state  = ElectionSystem(num_booths)
+    activity_log = []
+    _log(f"INIT: System initialised with {num_booths} booth(s)", "success")
+    return jsonify({"ok": True, "system": sys_state.to_dict()})
+
+
+@app.route("/api/add_voter", methods=["POST"])
+def api_add_voter():
+    data     = request.get_json(force=True)
+    voter_id = data.get("voter_id", "").strip()
+    name     = data.get("name", "").strip()
+    priority = bool(data.get("priority", False))
+
+    if not voter_id or not name:
+        return jsonify({"ok": False, "message": "Voter ID and Name are required."}), 400
+
+    voter  = Voter(voter_id, name, priority)
+    result = sys_state.assign_voter(voter)
+
+    msgs = {
+        1:  ("Voter assigned to a booth.", "success"),
+        2:  ("Voter added to central waitlist.", "warning"),
+        0:  ("Duplicate voter ID detected — entry rejected.", "danger"),
+        -1: ("System is full. Try processing some voters first.", "danger")
+    }
+    msg, level = msgs.get(result, ("Unknown result.", "info"))
+    return jsonify({"ok": result in (1, 2), "result": result, "message": msg,
+                    "system": sys_state.to_dict()})
+
+
+@app.route("/api/simulate", methods=["POST"])
+def api_simulate():
+    data  = request.get_json(force=True)
+    count = int(data.get("count", 10))
+    count = max(1, min(count, 50))
+
+    assigned = waitlisted = duplicates = full = 0
+    for _ in range(count):
+        v = generate_random_voter()
+        r = sys_state.assign_voter(v)
+        if r == 1:  assigned   += 1
+        elif r == 2: waitlisted += 1
+        elif r == 0: duplicates += 1
+        else:        full       += 1
+
+    _log(f"BATCH SIM: {count} voters -- {assigned} to booths, {waitlisted} waitlist, {duplicates} dupes, {full} dropped", "info")
+    return jsonify({
+        "ok": True,
+        "summary": {
+            "generated":  count,
+            "assigned":   assigned,
+            "waitlisted": waitlisted,
+            "duplicates": duplicates,
+            "full":       full
+        },
+        "system": sys_state.to_dict()
+    })
+
+
+@app.route("/api/tick", methods=["POST"])
+def api_tick():
+    processed = sys_state.process_all_booths()
+    return jsonify({
+        "ok":       True,
+        "processed": processed,
+        "system":   sys_state.to_dict()
+    })
+
+
+@app.route("/api/booth/<int:booth_id>/toggle", methods=["POST"])
+def api_toggle_booth(booth_id):
+    idx = booth_id - 1
+    if idx < 0 or idx >= sys_state.num_booths:
+        return jsonify({"ok": False, "message": "Invalid booth ID"}), 400
+
+    booth = sys_state.booths[idx]
+    booth.is_open = not booth.is_open
+    state = "OPEN" if booth.is_open else "CLOSED"
+    _log(f"BOOTH {booth_id} ({booth.officer_name}) status changed to {state}", "info")
+    return jsonify({"ok": True, "is_open": booth.is_open, "system": sys_state.to_dict()})
 
 
 @app.route("/api/log")
 def api_log():
-    """Return the local activity log (newest first)."""
-    return jsonify(list(reversed(_activity_log)))
+    return jsonify(list(reversed(activity_log)))
 
 
-# ─────────────────────────────────────────────────────────────
-# NOTE: The following routes that existed in the old Python-simulation
-# version (init, add_voter, simulate, tick, booth toggle, reset) have
-# been intentionally REMOVED.  The web UI is read-only relative to the
-# C program.  All mutations happen through the C console application.
-# ─────────────────────────────────────────────────────────────
+@app.route("/api/reset", methods=["POST"])
+def api_reset():
+    global sys_state, activity_log
+    num_booths  = sys_state.num_booths
+    sys_state   = ElectionSystem(num_booths)
+    activity_log = []
+    _log(f"RESET: System reset with {num_booths} booth(s)", "warning")
+    return jsonify({"ok": True, "system": sys_state.to_dict()})
 
 
 if __name__ == "__main__":
-    _log("Dashboard started — waiting for C app to write logs/state.json …", "info")
+    _log(f"INIT: System ready with {sys_state.num_booths} booth(s)", "success")
     app.run(debug=True, port=5000)

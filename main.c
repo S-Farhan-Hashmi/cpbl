@@ -11,14 +11,16 @@
 #include "utils.h"
 #include "analytics.h"
 #include "filehandler.h"
+#include "priorityheap.h"
 
 /* Forward declarations of functions defined later in this file */
 void welcomeScreen(void);
 void mainMenu(ElectionSystem *sys);
 void manualVoterEntry(ElectionSystem *sys);
 void boothControlMenu(ElectionSystem *sys);
-int getBoothCount(void);
+int  getBoothCount(void);
 void printMenuHeader(void);
+void viewPriorityHeapMenu(const ElectionSystem *sys);
 
 /* Forward declarations for simulation functions (defined in simulation.c) */
 void runSimulation(ElectionSystem *sys, int count);
@@ -47,9 +49,6 @@ int main(void)
 
     printf("  System initialised with %d booth(s).\n", numBooths);
     printf("  All booths are OPEN and ready.\n\n");
-
-    /* Write initial snapshot so Flask shows the empty-but-valid state */
-    writeStateSnapshot(&sys);
 
     /* Enter the interactive menu loop */
     mainMenu(&sys);
@@ -97,10 +96,31 @@ void printMenuHeader(void)
     printSeparator('=', 60);
 }
 
+/* ─────────────────────────────────────────────────────────────
+ *  Priority Heap Viewer
+ * ───────────────────────────────────────────────────────────── */
+void viewPriorityHeapMenu(const ElectionSystem *sys)
+{
+    printBanner("PRIORITY VOTER HEAP");
+
+    printf("  This min-heap holds PRIORITY voters (seniors / disabled / pregnant).\n");
+    printf("  They are ordered by arrival time — earliest-arrived is dispatched first.\n");
+    printf("  Heap size: %d voter(s)\n", heapSize(&sys->priorityHeap));
+    printSeparator('-', 60);
+
+    heapDisplay(&sys->priorityHeap);
+
+    printf("\n  [INFO] Priority voters are dispatched BEFORE any normal queue voter\n");
+    printf("         when a booth becomes free on the next tick.\n");
+}
+
+/* ─────────────────────────────────────────────────────────────
+ *  Main menu loop
+ * ───────────────────────────────────────────────────────────── */
 void mainMenu(ElectionSystem *sys)
 {
-    int choice;
-    int simCount;
+    int  choice;
+    int  simCount;
     char confirm[4];
 
     while (1)
@@ -108,25 +128,31 @@ void mainMenu(ElectionSystem *sys)
         printMenuHeader();
 
         /* Quick status line */
-        printf("  Booths: %d | Arrived: %d | Processed: %d | Waitlist: %d | Dupes: %d\n",
+        printf("  Booths: %d | Arrived: %d | Processed: %d | Waitlist: %d"
+               " | Heap: %d | Dupes: %d\n",
                sys->numBooths,
                sys->analytics.totalVotersArrived,
                sys->analytics.totalVotersProcessed,
                queueSize(&sys->waitlist),
+               heapSize(&sys->priorityHeap),
                sys->analytics.duplicatesDetected);
         printSeparator('-', 60);
 
-        /* Menu options */
-        printf("  [1] Add Voter Manually\n");
-        printf("  [2] Batch Simulation (add random voters)\n");
-        printf("  [3] Interactive Election Day Simulation\n");
-        printf("  [4] Process One Voting Tick (all booths)\n");
-        printf("  [5] View All Queue Contents\n");
-        printf("  [6] Analytics Dashboard\n");
-        printf("  [7] Generate Report File\n");
-        printf("  [8] Open / Close a Booth\n");
-        printf("  [9] Reset System\n");
-        printf("  [0] Exit\n");
+        /* ── Menu options ── */
+        printf("  [1]  Add Voter Manually\n");
+        printf("  [2]  Batch Simulation (add random voters)\n");
+        printf("  [3]  Interactive Election Day Simulation\n");
+        printf("  [4]  Process One Voting Tick (all booths)\n");
+        printf("  [5]  View All Queue Contents\n");
+        printf("  [6]  Analytics Dashboard\n");
+        printf("  [7]  Generate Report File\n");
+        printf("  [8]  Open / Close a Booth\n");
+        printf("  [9]  Reset System\n");
+        printf("  [10] View Priority Heap\n");
+        printf("  [11] Save Session\n");
+        printf("  [12] Load Session\n");
+        printf("  [13] Replay Session\n");
+        printf("  [0]  Exit\n");
         printSeparator('-', 60);
 
         printf("  Enter your choice: ");
@@ -142,7 +168,6 @@ void mainMenu(ElectionSystem *sys)
         /* ── [1] Manual voter entry ── */
         case 1:
             manualVoterEntry(sys);
-            writeStateSnapshot(sys);
             break;
 
         /* ── [2] Batch simulation ── */
@@ -155,19 +180,16 @@ void mainMenu(ElectionSystem *sys)
             }
             clearInputBuffer();
             runSimulation(sys, simCount);
-            writeStateSnapshot(sys);
             break;
 
         /* ── [3] Interactive simulation ── */
         case 3:
             runInteractiveSimulation(sys);
-            writeStateSnapshot(sys);
             break;
 
         /* ── [4] Process one tick ── */
         case 4:
             processAllBooths(sys);
-            writeStateSnapshot(sys);
             printf("\n  Press ENTER to return to menu...");
             clearInputBuffer();
             break;
@@ -189,7 +211,6 @@ void mainMenu(ElectionSystem *sys)
         /* ── [7] Generate report file ── */
         case 7:
             generateReport(sys);
-            writeStateSnapshot(sys);
             printf("\n  Press ENTER to return to menu...");
             clearInputBuffer();
             break;
@@ -197,18 +218,17 @@ void mainMenu(ElectionSystem *sys)
         /* ── [8] Booth control ── */
         case 8:
             boothControlMenu(sys);
-            writeStateSnapshot(sys);
             break;
 
         /* ── [9] Reset system ── */
         case 9:
             printf("  Are you sure you want to RESET the system? (y/n): ");
-            if (fgets(confirm, sizeof(confirm), stdin) != NULL && (confirm[0] == 'y' || confirm[0] == 'Y'))
+            if (fgets(confirm, sizeof(confirm), stdin) != NULL &&
+                (confirm[0] == 'y' || confirm[0] == 'Y'))
             {
                 closeLogs();
                 initSystem(sys, sys->numBooths);
                 initLogs();
-                writeStateSnapshot(sys);   /* snapshot the freshly-reset state */
                 printf("  [RESET] System has been reset. All queues cleared.\n\n");
             }
             else
@@ -216,6 +236,51 @@ void mainMenu(ElectionSystem *sys)
                 printf("  Reset cancelled.\n");
             }
             printf("  Press ENTER to continue...");
+            clearInputBuffer();
+            break;
+
+        /* ── [10] View Priority Heap ── */
+        case 10:
+            viewPriorityHeapMenu(sys);
+            printf("\n  Press ENTER to return to menu...");
+            clearInputBuffer();
+            break;
+
+        /* ── [11] Save Session ── */
+        case 11:
+            if (saveSession(sys)) {
+                printf("  [SAVE] Session state saved successfully.\n");
+                printf("  File: %s\n", SAVE_PATH);
+            } else {
+                printf("  [ERROR] Save failed. Ensure the 'logs/' directory exists.\n");
+            }
+            printf("\n  Press ENTER to return to menu...");
+            clearInputBuffer();
+            break;
+
+        /* ── [12] Load Session ── */
+        case 12:
+            printf("  This will REPLACE the current session with the saved state.\n");
+            printf("  Are you sure? (y/n): ");
+            if (fgets(confirm, sizeof(confirm), stdin) != NULL &&
+                (confirm[0] == 'y' || confirm[0] == 'Y'))
+            {
+                if (!loadSession(sys)) {
+                    printf("  [ERROR] Load failed. Check that a save file exists.\n");
+                }
+            }
+            else
+            {
+                printf("  Load cancelled.\n");
+            }
+            printf("\n  Press ENTER to return to menu...");
+            clearInputBuffer();
+            break;
+
+        /* ── [13] Replay Session ── */
+        case 13:
+            replaySession();
+            printf("\n  Press ENTER to return to menu...");
             clearInputBuffer();
             break;
 
@@ -230,17 +295,20 @@ void mainMenu(ElectionSystem *sys)
             break;
 
         default:
-            printf("  [ERROR] Invalid choice. Please enter 0-9.\n");
+            printf("  [ERROR] Invalid choice. Please enter 0-13.\n");
             break;
         }
     }
 }
 
+/* ─────────────────────────────────────────────────────────────
+ *  Manual voter entry
+ * ───────────────────────────────────────────────────────────── */
 void manualVoterEntry(ElectionSystem *sys)
 {
     Voter v;
-    int typeChoice;
-    int result;
+    int   typeChoice;
+    int   result;
 
     printBanner("ADD VOTER MANUALLY");
 
@@ -285,11 +353,11 @@ void manualVoterEntry(ElectionSystem *sys)
     }
     clearInputBuffer();
 
-    v.priority = (typeChoice == 2) ? VOTER_PRIORITY : VOTER_NORMAL;
-    v.arrivalTime = time(NULL);
+    v.priority      = (typeChoice == 2) ? VOTER_PRIORITY : VOTER_NORMAL;
+    v.arrivalTime   = time(NULL);
     v.assignedBooth = -1;
-    v.waitTime = 0.0;
-    v.processed = 0;
+    v.waitTime      = 0.0;
+    v.processed     = 0;
 
     /* ── Assign to system ── */
     printf("\n");
@@ -298,7 +366,10 @@ void manualVoterEntry(ElectionSystem *sys)
     switch (result)
     {
     case 1:
-        printf("  [SUCCESS] Voter assigned to a booth.\n");
+        if (v.priority == VOTER_PRIORITY)
+            printf("  [SUCCESS] Priority voter added to min-heap.\n");
+        else
+            printf("  [SUCCESS] Voter assigned to a booth queue.\n");
         break;
     case 2:
         printf("  [INFO] Voter added to central waitlist.\n");
@@ -315,6 +386,9 @@ void manualVoterEntry(ElectionSystem *sys)
     clearInputBuffer();
 }
 
+/* ─────────────────────────────────────────────────────────────
+ *  Booth control menu
+ * ───────────────────────────────────────────────────────────── */
 void boothControlMenu(ElectionSystem *sys)
 {
     int boothNum;

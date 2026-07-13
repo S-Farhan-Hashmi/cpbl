@@ -5,6 +5,7 @@
 
 #include "voter.h"
 #include "queue.h"
+#include "priorityheap.h"
 
 
 typedef struct {
@@ -24,10 +25,11 @@ typedef struct {
 } Booth;
 
 typedef struct {
-    Booth     booths[MAX_BOOTHS];       /* Array of all booths in the system     */
-    int       numBooths;                /* How many booths are configured         */
-    Queue     waitlist;                 /* Central overflow queue                 */
-    Analytics analytics;               /* System-wide statistics                  */
+    Booth        booths[MAX_BOOTHS];    /* Array of all booths in the system     */
+    int          numBooths;             /* How many booths are configured         */
+    Queue        waitlist;              /* Central overflow queue                 */
+    Analytics    analytics;             /* System-wide statistics                  */
+    PriorityHeap priorityHeap;         /* Global min-heap for priority voters    */
 } ElectionSystem;
 
 /* Initialise the full ElectionSystem (booths, queues, analytics) */

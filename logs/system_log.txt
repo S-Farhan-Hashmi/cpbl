@@ -197,3 +197,22 @@ SESSION START : 2026-07-13 13:14:56
 [2026-07-13 13:14:56] ARRIVE  | VT122746     | Aditya Joshi             | Normal   | Booth 2
 SESSION END   : 2026-07-13 13:14:56
 ========================================
+
+========================================
+SESSION START : 2026-07-13 13:35:04
+========================================
+[2026-07-13 13:35:04] ARRIVE  | VT117522     | Rahul Ghosh              | Normal   | Booth 1
+[2026-07-13 13:35:04] ARRIVE  | VT106232     | Amit Bose                | PRIORITY | PRIORITY-HEAP
+[2026-07-13 13:35:04] ARRIVE  | VT119680     | Mohammed Sinha           | Normal   | Booth 2
+[2026-07-13 13:35:04] ARRIVE  | VT126181     | Rohit Bose               | Normal   | Booth 3
+[2026-07-13 13:35:04] ARRIVE  | VT102633     | Shreya Reddy             | Normal   | Booth 1
+[2026-07-13 13:35:04] ARRIVE  | VT131613     | Amit Reddy               | PRIORITY | PRIORITY-HEAP
+[2026-07-13 13:35:04] ARRIVE  | VT101536     | Mohammed Malhotra        | Normal   | Booth 2
+[2026-07-13 13:35:04] ARRIVE  | VT108198     | Deepa Singh              | PRIORITY | PRIORITY-HEAP
+[2026-07-13 13:35:04] ARRIVE  | VT132027     | Mohammed Pillai          | Normal   | Booth 3
+[2026-07-13 13:35:04] ARRIVE  | VT111126     | Vikram Bose              | Normal   | Booth 1
+[2026-07-13 13:35:04] VOTED   | VT106232     | Amit Bose                | Booth 1  | 2.0 min
+[2026-07-13 13:35:04] VOTED   | VT108198     | Deepa Singh              | Booth 2  | 2.0 min
+[2026-07-13 13:35:04] VOTED   | VT131613     | Amit Reddy               | Booth 3  | 2.0 min
+SESSION END   : 2026-07-13 13:35:04
+========================================

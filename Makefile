@@ -25,7 +25,8 @@ SRCS    = main.c \
           utils.c \
           simulation.c \
           analytics.c \
-          filehandler.c
+          filehandler.c \
+          priorityheap.c
 
 # Object files derived from source files (replaces .c with .o)
 OBJS    = $(SRCS:.c=.o)
@@ -39,7 +40,7 @@ logs:
 
 # Link all object files into the final executable
 $(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) -o $(TARGET) $(OBJS)
+	$(CC) $(CFLAGS) -o $(TARGET) $(OBJS) -lm
 	@echo ""
 	@echo "  Build successful! Run with: ./$(TARGET)"
 	@echo ""
@@ -62,12 +63,13 @@ clean:
 rebuild: clean all
 
 # Dependencies (tells make when to recompile if headers change)
-main.o       : main.c voter.h queue.h booth.h utils.h analytics.h filehandler.h
-queue.o      : queue.c queue.h voter.h
-booth.o      : booth.c booth.h queue.h voter.h utils.h filehandler.h
-utils.o      : utils.c utils.h voter.h
-simulation.o : simulation.c booth.h utils.h analytics.h
-analytics.o  : analytics.c analytics.h booth.h queue.h utils.h
-filehandler.o: filehandler.c filehandler.h voter.h booth.h queue.h utils.h
+main.o        : main.c voter.h queue.h booth.h utils.h analytics.h filehandler.h priorityheap.h
+queue.o       : queue.c queue.h voter.h
+booth.o       : booth.c booth.h queue.h voter.h utils.h filehandler.h priorityheap.h
+utils.o       : utils.c utils.h voter.h
+simulation.o  : simulation.c booth.h utils.h analytics.h filehandler.h
+analytics.o   : analytics.c analytics.h booth.h queue.h utils.h
+filehandler.o : filehandler.c filehandler.h voter.h booth.h utils.h priorityheap.h
+priorityheap.o: priorityheap.c priorityheap.h voter.h
 
 .PHONY: all run clean rebuild logs

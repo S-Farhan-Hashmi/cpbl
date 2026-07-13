@@ -47,6 +47,9 @@ void initSystem(ElectionSystem *sys, int numBooths) {
     /* Initialise central overflow waitlist */
     initQueue(&sys->waitlist);
 
+    /* Initialise the global priority heap */
+    heapInit(&sys->priorityHeap);
+
     /* Zero out system-wide analytics */
     sys->analytics.totalVotersArrived   = 0;
     sys->analytics.totalVotersProcessed = 0;
@@ -68,6 +71,7 @@ void openBooth(ElectionSystem *sys, int boothIndex) {
         printf("  [INFO] Booth %d (%s) is now OPEN.\n",
                sys->booths[boothIndex].boothID,
                sys->booths[boothIndex].officerName);
+        logReplayEvent("BOOTH_OPEN", sys->booths[boothIndex].officerName);
     }
 }
 
@@ -77,6 +81,7 @@ void closeBooth(ElectionSystem *sys, int boothIndex) {
         printf("  [INFO] Booth %d (%s) is now CLOSED.\n",
                sys->booths[boothIndex].boothID,
                sys->booths[boothIndex].officerName);
+        logReplayEvent("BOOTH_CLOSE", sys->booths[boothIndex].officerName);
     }
 }
 
@@ -115,6 +120,7 @@ int findBestBooth(const ElectionSystem *sys) {
 int assignVoter(ElectionSystem *sys, Voter v) {
     int bestBooth;
     int sz;          /* Temp queue size for peak tracking */
+    char detail[128];
 
     /* ── STEP 1: Duplicate Detection ── */
     if (hashLookup(&gHashTable, v.voterID)) {
@@ -127,11 +133,35 @@ int assignVoter(ElectionSystem *sys, Voter v) {
         return 0;
     }
 
-    /* ── STEP 2: Find best booth ── */
+    /* ── STEP 2: Route priority voters into the min-heap ── */
+    if (v.priority == VOTER_PRIORITY) {
+        v.arrivalTime = time(NULL);
+        v.assignedBooth = -1;  /* Will be assigned when dispatched from heap */
+
+        if (heapInsert(&sys->priorityHeap, v)) {
+            hashInsert(&gHashTable, v.voterID);
+            sys->analytics.totalVotersArrived++;
+
+            snprintf(detail, sizeof(detail), "%s | %s | PRIORITY-HEAP",
+                     v.voterID, v.name);
+            logReplayEvent("ARRIVE_PRIORITY", detail);
+            logVoterArrival(&v, -2);  /* -2 signals priority heap in log */
+
+            printf("  [PRIORITY-HEAP] %s (%s) -> Priority Heap [Heap size: %d]\n",
+                   v.name, v.voterID, heapSize(&sys->priorityHeap));
+            return 1;
+        } else {
+            /* Heap full — fall through to normal assignment */
+            printf("  [WARN] Priority heap full. Treating %s as normal voter.\n",
+                   v.name);
+        }
+    }
+
+    /* ── STEP 3: Find best booth for normal voters ── */
     bestBooth = findBestBooth(sys);
 
     if (bestBooth != -1) {
-        /* ── STEP 3: Assign to booth ── */
+        /* ── STEP 4: Assign to booth queue ── */
         v.assignedBooth = bestBooth;
         v.arrivalTime   = time(NULL);
 
@@ -146,14 +176,16 @@ int assignVoter(ElectionSystem *sys, Voter v) {
 
         /* Update system-wide peak */
         if (sz > sys->analytics.peakQueueSize) {
-            /* (Approximate: just tracks per-booth peak here) */
             sys->analytics.peakQueueSize = sz;
         }
 
         sys->analytics.totalVotersArrived++;
 
-        /* Log arrival to file */
+        /* Log arrival to file and replay log */
         logVoterArrival(&v, sys->booths[bestBooth].boothID);
+        snprintf(detail, sizeof(detail), "%s | %s | Booth %d",
+                 v.voterID, v.name, sys->booths[bestBooth].boothID);
+        logReplayEvent("ARRIVE", detail);
 
         printf("  [ASSIGNED] %s (%s) -> Booth %d [Queue: %d]\n",
                v.name, v.voterID,
@@ -161,7 +193,7 @@ int assignVoter(ElectionSystem *sys, Voter v) {
         return 1;
     }
 
-    /* ── STEP 4: No booth available — try waitlist ── */
+    /* ── STEP 5: No booth available — try waitlist ── */
     if (!isFull(&sys->waitlist)) {
         v.assignedBooth = -1;  /* -1 means on waitlist */
         v.arrivalTime   = time(NULL);
@@ -179,6 +211,9 @@ int assignVoter(ElectionSystem *sys, Voter v) {
         }
 
         logVoterArrival(&v, -1);  /* -1 signals waitlist in log */
+        snprintf(detail, sizeof(detail), "%s | %s | WAITLIST",
+                 v.voterID, v.name);
+        logReplayEvent("ARRIVE_WAITLIST", detail);
 
         printf("  [WAITLIST] %s (%s) added to central waitlist [WL size: %d]\n",
                v.name, v.voterID, sz);
@@ -196,33 +231,44 @@ int processBooth(ElectionSystem *sys, int boothIndex) {
     Voter  v;
     double waitMin;
     time_t now;
+    int    fromHeap = 0;
+    char   detail[128];
 
     if (boothIndex < 0 || boothIndex >= sys->numBooths) return 0;
     if (!sys->booths[boothIndex].isOpen) return 0;
-    if (isEmpty(&sys->booths[boothIndex].queue)) return 0;
 
-    /* Dequeue the first voter */
-    dequeue(&sys->booths[boothIndex].queue, &v);
+    /*
+     * ── Priority dispatch: if the global heap is non-empty,
+     *    pull the earliest-arrived priority voter and process them
+     *    at this booth before touching the regular queue. ──
+     */
+    if (!heapIsEmpty(&sys->priorityHeap)) {
+        heapExtractMin(&sys->priorityHeap, &v);
+        v.assignedBooth = boothIndex;
+        fromHeap = 1;
+    } else if (!isEmpty(&sys->booths[boothIndex].queue)) {
+        /* Normal FIFO dequeue */
+        dequeue(&sys->booths[boothIndex].queue, &v);
+    } else {
+        return 0;  /* Nothing to process */
+    }
+
     v.processed = 1;
 
     /*
      * Wait time calculation:
-     * In a real simulation, arrivalTime and now() would differ by
-     * actual clock seconds. Here, each call to processBooth()
-     * represents 2 simulated minutes of voting time.
-     * We use difftime() for accuracy but add a minimum of 2 minutes.
+     * Each call to processBooth() represents 2 simulated minutes of voting.
      */
     now     = time(NULL);
     waitMin = difftime(now, v.arrivalTime) / 60.0;
     if (waitMin < 0.0) waitMin = 0.0;
-    /* Add 2 simulated minutes per processing step */
     waitMin += 2.0 * (sys->booths[boothIndex].stats.votersProcessed + 1);
     v.waitTime = waitMin;
 
     /* Update per-booth statistics */
     sys->booths[boothIndex].stats.votersProcessed++;
     sys->booths[boothIndex].stats.totalWaitTime += waitMin;
-    if (v.priority == VOTER_PRIORITY) {
+    if (v.priority == VOTER_PRIORITY || fromHeap) {
         sys->booths[boothIndex].stats.priorityProcessed++;
     }
 
@@ -230,12 +276,18 @@ int processBooth(ElectionSystem *sys, int boothIndex) {
     sys->analytics.totalVotersProcessed++;
     sys->analytics.totalWaitTimeAll += waitMin;
 
-    /* Log to file */
+    /* Log to files */
     logVoterProcessed(&v, sys->booths[boothIndex].boothID, waitMin);
+    snprintf(detail, sizeof(detail), "%s | %s | Booth %d | %.1f min%s",
+             v.voterID, v.name,
+             sys->booths[boothIndex].boothID, waitMin,
+             fromHeap ? " | PRIORITY" : "");
+    logReplayEvent("VOTED", detail);
 
-    printf("  [VOTED] %s (%s) finished at Booth %d | Wait: %.1f min\n",
+    printf("  [VOTED] %s (%s) finished at Booth %d | Wait: %.1f min%s\n",
            v.name, v.voterID,
-           sys->booths[boothIndex].boothID, waitMin);
+           sys->booths[boothIndex].boothID, waitMin,
+           fromHeap ? " [PRIORITY]" : "");
 
     /* Try to fill the freed slot from the waitlist */
     drainWaitlist(sys);
@@ -247,10 +299,20 @@ int processBooth(ElectionSystem *sys, int boothIndex) {
 void processAllBooths(ElectionSystem *sys) {
     int i;
     int anyProcessed = 0;
+    char detail[32];
 
     printf("\n  [TICK] Processing one voter per booth...\n");
+
+    /* Log the tick event for replay */
+    snprintf(detail, sizeof(detail), "Heap=%d WL=%d",
+             heapSize(&sys->priorityHeap),
+             queueSize(&sys->waitlist));
+    logReplayEvent("TICK", detail);
+
     for (i = 0; i < sys->numBooths; i++) {
-        if (sys->booths[i].isOpen && !isEmpty(&sys->booths[i].queue)) {
+        /* Process if: open AND (has queue voters OR priority heap is non-empty) */
+        if (sys->booths[i].isOpen &&
+            (!isEmpty(&sys->booths[i].queue) || !heapIsEmpty(&sys->priorityHeap))) {
             processBooth(sys, i);
             anyProcessed = 1;
         }
@@ -301,6 +363,8 @@ void displayAllBooths(const ElectionSystem *sys) {
     }
 
     /* Waitlist info */
-    printf("\n  Central Waitlist: %d voter(s) waiting\n",
+    printf("\n  Central Waitlist  : %d voter(s) waiting\n",
            queueSize(&sys->waitlist));
+    printf("  Priority Heap     : %d voter(s) queued\n",
+           heapSize(&sys->priorityHeap));
 }

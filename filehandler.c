@@ -6,16 +6,23 @@
 #include "filehandler.h"
 #include "utils.h"
 
+/* ─────────────────────────────────────────────────────────────
+ *  Internal helpers
+ * ───────────────────────────────────────────────────────────── */
+
 static void writeToFile(const char *path, const char *line) {
     FILE *fp = fopen(path, "a");
     if (fp == NULL) {
-        /* File doesnt exist */
         printf("  [WARNING] Could not open log file: %s\n", path);
         return;
     }
     fprintf(fp, "%s\n", line);
     fclose(fp);
 }
+
+/* ─────────────────────────────────────────────────────────────
+ *  Log initialisation & session markers
+ * ───────────────────────────────────────────────────────────── */
 
 void initLogs(void) {
     char  ts[24];
@@ -47,9 +54,38 @@ void initLogs(void) {
              "========================================", ts);
     writeToFile(DUPE_LOG_PATH, line);
 
+    /* ── replay_log.txt session header ── */
+    snprintf(line, sizeof(line),
+             "\n########################################\n"
+             "REPLAY SESSION START : %s\n"
+             "########################################", ts);
+    writeToFile(REPLAY_LOG_PATH, line);
+
     printf("  [LOGS] Logging initialised. Files: %s, %s, %s\n\n",
            SYSTEM_LOG_PATH, DUPE_LOG_PATH, REPORT_PATH);
 }
+
+void closeLogs(void) {
+    char ts[24];
+    char line[256];
+
+    getTimestampStr(ts, sizeof(ts));
+
+    snprintf(line, sizeof(line),
+             "SESSION END   : %s\n"
+             "========================================", ts);
+    writeToFile(SYSTEM_LOG_PATH, line);
+
+    snprintf(line, sizeof(line),
+             "########################################\n"
+             "REPLAY SESSION END : %s\n"
+             "########################################", ts);
+    writeToFile(REPLAY_LOG_PATH, line);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ *  Standard event logging
+ * ───────────────────────────────────────────────────────────── */
 
 void logVoterArrival(const Voter *v, int boothID) {
     char ts[24];
@@ -58,7 +94,9 @@ void logVoterArrival(const Voter *v, int boothID) {
 
     getTimestampStr(ts, sizeof(ts));
 
-    if (boothID == -1) {
+    if (boothID == -2) {
+        snprintf(destination, sizeof(destination), "PRIORITY-HEAP");
+    } else if (boothID == -1) {
         snprintf(destination, sizeof(destination), "WAITLIST");
     } else {
         snprintf(destination, sizeof(destination), "Booth %d", boothID);
@@ -107,6 +145,371 @@ void logDuplicate(const Voter *v, int attemptNumber) {
 
     writeToFile(DUPE_LOG_PATH, line);
 }
+
+/* ─────────────────────────────────────────────────────────────
+ *  Replay event logging
+ * ───────────────────────────────────────────────────────────── */
+
+void logReplayEvent(const char *eventType, const char *detail) {
+    /*
+     * We keep a static sequence counter that persists across calls.
+     * Each call gets the next sequence number so the replay log is
+     * fully ordered and uniquely numbered.
+     */
+    static int seqNum = 0;
+    char ts[24];
+    char line[512];
+
+    seqNum++;
+    getTimestampStr(ts, sizeof(ts));
+
+    snprintf(line, sizeof(line),
+             "SEQ:%04d | [%s] | %-16s | %s",
+             seqNum, ts, eventType, detail);
+
+    writeToFile(REPLAY_LOG_PATH, line);
+}
+
+/* ─────────────────────────────────────────────────────────────
+ *  Session persistence — Save
+ * ───────────────────────────────────────────────────────────── */
+
+/*
+ * saveSession — writes a human-readable, line-delimited text dump of the
+ * full ElectionSystem to SAVE_PATH.
+ *
+ * Format (easy to parse with fscanf/fgets):
+ *
+ *   SAVE_VERSION 2
+ *   NUM_BOOTHS <n>
+ *   ANALYTICS <arrived> <processed> <dupes> <wlcount> <totalWait> <peakQ> <peakWL> <sessionStart>
+ *   BOOTH <id> <isOpen> <processed> <totalWait> <peakQ> <priorityProc> <officerName>
+ *   BOOTH_QUEUE_SIZE <n>
+ *   VOTER <voterID> <name_url_encoded> <priority> <arrivalTime> <assignedBooth> <waitTime> <processed>
+ *   ...
+ *   WAITLIST_SIZE <n>
+ *   VOTER ...
+ *   ...
+ *   HEAP_SIZE <n>
+ *   VOTER ...
+ *   ...
+ *   END_SAVE
+ *
+ * Names are written with spaces replaced by '_' (underscore) for
+ * simple single-token parsing, then restored on load.
+ */
+
+/* Write one voter record to the file — spaces in name -> underscores */
+static void writeVoterRecord(FILE *fp, const Voter *v) {
+    char safeName[MAX_NAME_LEN];
+    int  i;
+
+    strncpy(safeName, v->name, MAX_NAME_LEN - 1);
+    safeName[MAX_NAME_LEN - 1] = '\0';
+    for (i = 0; safeName[i] != '\0'; i++) {
+        if (safeName[i] == ' ') safeName[i] = '_';
+    }
+
+    fprintf(fp, "VOTER %s %s %d %ld %d %.4f %d\n",
+            v->voterID,
+            safeName,
+            (int)v->priority,
+            (long)v->arrivalTime,
+            v->assignedBooth,
+            v->waitTime,
+            v->processed);
+}
+
+int saveSession(const ElectionSystem *sys) {
+    FILE *fp;
+    int   i, j;
+    int   qSz;
+    Voter tmp;
+
+    fp = fopen(SAVE_PATH, "w");
+    if (fp == NULL) {
+        printf("  [ERROR] Could not open save file: %s\n", SAVE_PATH);
+        return 0;
+    }
+
+    fprintf(fp, "SAVE_VERSION 2\n");
+    fprintf(fp, "NUM_BOOTHS %d\n", sys->numBooths);
+
+    /* Analytics */
+    fprintf(fp,
+            "ANALYTICS %d %d %d %d %.4f %d %d %ld\n",
+            sys->analytics.totalVotersArrived,
+            sys->analytics.totalVotersProcessed,
+            sys->analytics.duplicatesDetected,
+            sys->analytics.waitlistCount,
+            sys->analytics.totalWaitTimeAll,
+            sys->analytics.peakQueueSize,
+            sys->analytics.peakWaitlistSize,
+            (long)sys->analytics.sessionStart);
+
+    /* Each booth */
+    for (i = 0; i < sys->numBooths; i++) {
+        char safeOfficer[OFFICER_NAME_LEN];
+        int  k;
+        strncpy(safeOfficer, sys->booths[i].officerName, OFFICER_NAME_LEN - 1);
+        safeOfficer[OFFICER_NAME_LEN - 1] = '\0';
+        for (k = 0; safeOfficer[k] != '\0'; k++) {
+            if (safeOfficer[k] == ' ') safeOfficer[k] = '_';
+        }
+
+        fprintf(fp, "BOOTH %d %d %d %.4f %d %d %s\n",
+                sys->booths[i].boothID,
+                sys->booths[i].isOpen,
+                sys->booths[i].stats.votersProcessed,
+                sys->booths[i].stats.totalWaitTime,
+                sys->booths[i].stats.peakQueueSize,
+                sys->booths[i].stats.priorityProcessed,
+                safeOfficer);
+
+        /* Queue contents */
+        qSz = queueSize(&sys->booths[i].queue);
+        fprintf(fp, "BOOTH_QUEUE_SIZE %d\n", qSz);
+        for (j = 0; j < qSz; j++) {
+            /* Read sequentially without removing (peek at offset) */
+            int idx = (sys->booths[i].queue.front + j) % MAX_QUEUE_SIZE;
+            tmp = sys->booths[i].queue.data[idx];
+            writeVoterRecord(fp, &tmp);
+        }
+    }
+
+    /* Waitlist */
+    qSz = queueSize(&sys->waitlist);
+    fprintf(fp, "WAITLIST_SIZE %d\n", qSz);
+    for (j = 0; j < qSz; j++) {
+        int idx = (sys->waitlist.front + j) % MAX_QUEUE_SIZE;
+        tmp = sys->waitlist.data[idx];
+        writeVoterRecord(fp, &tmp);
+    }
+
+    /* Priority heap */
+    fprintf(fp, "HEAP_SIZE %d\n", sys->priorityHeap.size);
+    for (j = 0; j < sys->priorityHeap.size; j++) {
+        writeVoterRecord(fp, &sys->priorityHeap.data[j]);
+    }
+
+    fprintf(fp, "END_SAVE\n");
+    fclose(fp);
+
+    printf("  [SAVE] Session saved to: %s\n", SAVE_PATH);
+    logReplayEvent("SAVE", SAVE_PATH);
+    return 1;
+}
+
+/* ─────────────────────────────────────────────────────────────
+ *  Session persistence — Load
+ * ───────────────────────────────────────────────────────────── */
+
+/* Read one VOTER line from fp into *v */
+static int readVoterRecord(FILE *fp, Voter *v) {
+    char tag[16];
+    char safeName[MAX_NAME_LEN];
+    long arrTime;
+    int  pri, assignedB, proc;
+    int  i;
+
+    if (fscanf(fp, "%15s %11s %49s %d %ld %d %lf %d",
+               tag,
+               v->voterID,
+               safeName,
+               &pri,
+               &arrTime,
+               &assignedB,
+               &v->waitTime,
+               &proc) != 8) {
+        return 0;
+    }
+    if (strcmp(tag, "VOTER") != 0) return 0;
+
+    v->arrivalTime   = (time_t)arrTime;
+    v->assignedBooth = assignedB;
+    v->processed     = proc;
+    v->priority      = (VoterType)pri;
+
+    /* Restore underscores to spaces in name */
+    strncpy(v->name, safeName, MAX_NAME_LEN - 1);
+    v->name[MAX_NAME_LEN - 1] = '\0';
+    for (i = 0; v->name[i] != '\0'; i++) {
+        if (v->name[i] == '_') v->name[i] = ' ';
+    }
+
+    return 1;
+}
+
+int loadSession(ElectionSystem *sys) {
+    FILE *fp;
+    char  tag[32];
+    int   version;
+    int   numBooths;
+    int   i, j, qSz;
+    Voter v;
+    long  sessionStartL;
+
+    fp = fopen(SAVE_PATH, "r");
+    if (fp == NULL) {
+        printf("  [ERROR] No save file found at: %s\n", SAVE_PATH);
+        return 0;
+    }
+
+    /* Version check */
+    if (fscanf(fp, "%31s %d", tag, &version) != 2 ||
+        strcmp(tag, "SAVE_VERSION") != 0 || version != 2) {
+        printf("  [ERROR] Save file format mismatch. Cannot load.\n");
+        fclose(fp);
+        return 0;
+    }
+
+    /* Number of booths */
+    if (fscanf(fp, "%31s %d", tag, &numBooths) != 2) {
+        fclose(fp); return 0;
+    }
+
+    /* Rebuild system scaffolding */
+    initSystem(sys, numBooths);
+
+    /* Analytics */
+    if (fscanf(fp, "%31s %d %d %d %d %lf %d %d %ld",
+               tag,
+               &sys->analytics.totalVotersArrived,
+               &sys->analytics.totalVotersProcessed,
+               &sys->analytics.duplicatesDetected,
+               &sys->analytics.waitlistCount,
+               &sys->analytics.totalWaitTimeAll,
+               &sys->analytics.peakQueueSize,
+               &sys->analytics.peakWaitlistSize,
+               &sessionStartL) != 9) {
+        fclose(fp); return 0;
+    }
+    sys->analytics.sessionStart = (time_t)sessionStartL;
+
+    /* Each booth */
+    for (i = 0; i < numBooths; i++) {
+        char safeOfficer[OFFICER_NAME_LEN];
+        int  k;
+
+        if (fscanf(fp, "%31s %d %d %d %lf %d %d %39s",
+                   tag,
+                   &sys->booths[i].boothID,
+                   &sys->booths[i].isOpen,
+                   &sys->booths[i].stats.votersProcessed,
+                   &sys->booths[i].stats.totalWaitTime,
+                   &sys->booths[i].stats.peakQueueSize,
+                   &sys->booths[i].stats.priorityProcessed,
+                   safeOfficer) != 8) {
+            fclose(fp); return 0;
+        }
+        /* Restore spaces in officer name */
+        strncpy(sys->booths[i].officerName, safeOfficer, OFFICER_NAME_LEN - 1);
+        sys->booths[i].officerName[OFFICER_NAME_LEN - 1] = '\0';
+        for (k = 0; sys->booths[i].officerName[k] != '\0'; k++) {
+            if (sys->booths[i].officerName[k] == '_')
+                sys->booths[i].officerName[k] = ' ';
+        }
+
+        /* Queue voters */
+        if (fscanf(fp, "%31s %d", tag, &qSz) != 2) { fclose(fp); return 0; }
+        initQueue(&sys->booths[i].queue);
+        for (j = 0; j < qSz; j++) {
+            if (!readVoterRecord(fp, &v)) { fclose(fp); return 0; }
+            enqueue(&sys->booths[i].queue, v);
+            /* Rebuild hash table entry */
+            if (!v.processed) hashInsert(&gHashTable, v.voterID);
+        }
+    }
+
+    /* Waitlist */
+    if (fscanf(fp, "%31s %d", tag, &qSz) != 2) { fclose(fp); return 0; }
+    initQueue(&sys->waitlist);
+    for (j = 0; j < qSz; j++) {
+        if (!readVoterRecord(fp, &v)) { fclose(fp); return 0; }
+        enqueue(&sys->waitlist, v);
+        hashInsert(&gHashTable, v.voterID);
+    }
+
+    /* Priority heap */
+    if (fscanf(fp, "%31s %d", tag, &qSz) != 2) { fclose(fp); return 0; }
+    heapInit(&sys->priorityHeap);
+    for (j = 0; j < qSz; j++) {
+        if (!readVoterRecord(fp, &v)) { fclose(fp); return 0; }
+        heapInsert(&sys->priorityHeap, v);
+        hashInsert(&gHashTable, v.voterID);
+    }
+
+    fclose(fp);
+    printf("  [LOAD] Session restored from: %s\n", SAVE_PATH);
+    printf("  [LOAD] Booths: %d | Arrived: %d | Processed: %d | Heap: %d\n",
+           sys->numBooths,
+           sys->analytics.totalVotersArrived,
+           sys->analytics.totalVotersProcessed,
+           sys->priorityHeap.size);
+    logReplayEvent("LOAD", SAVE_PATH);
+    return 1;
+}
+
+/* ─────────────────────────────────────────────────────────────
+ *  Replay playback
+ * ───────────────────────────────────────────────────────────── */
+
+void replaySession(void) {
+    FILE *fp;
+    char  line[512];
+    int   seqCount = 0;
+    char  input[4];
+
+    fp = fopen(REPLAY_LOG_PATH, "r");
+    if (fp == NULL) {
+        printf("  [ERROR] No replay log found at: %s\n", REPLAY_LOG_PATH);
+        printf("  Run a simulation first to generate replay data.\n");
+        return;
+    }
+
+    printf("\n");
+    printf("  ============================================================\n");
+    printf("              REPLAY SESSION — STEP-BY-STEP PLAYBACK\n");
+    printf("  ============================================================\n");
+    printf("  Press ENTER to advance to the next event, or 'q' to quit.\n");
+    printf("  ============================================================\n\n");
+
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        /* Strip trailing newline for clean display */
+        line[strcspn(line, "\r\n")] = '\0';
+
+        /* Skip empty lines and section dividers */
+        if (line[0] == '\0' || line[0] == '#') continue;
+
+        /* Only show SEQ lines and headers */
+        if (strncmp(line, "SEQ:", 4) == 0) {
+            seqCount++;
+            printf("  %s\n", line);
+
+            printf("  [Press ENTER for next | 'q' + ENTER to quit]: ");
+            if (fgets(input, sizeof(input), stdin) != NULL) {
+                if (input[0] == 'q' || input[0] == 'Q') {
+                    printf("\n  [REPLAY] Stopped by user after %d events.\n",
+                           seqCount);
+                    fclose(fp);
+                    return;
+                }
+            }
+        } else {
+            /* Print section headers (REPLAY SESSION START/END) */
+            printf("  %s\n", line);
+        }
+    }
+
+    fclose(fp);
+    printf("\n  ============================================================\n");
+    printf("  [REPLAY] End of log. %d event(s) replayed.\n", seqCount);
+    printf("  ============================================================\n");
+}
+
+/* ─────────────────────────────────────────────────────────────
+ *  Report generation
+ * ───────────────────────────────────────────────────────────── */
 
 void generateReport(const ElectionSystem *sys) {
     FILE   *fp;
@@ -214,185 +617,4 @@ void generateReport(const ElectionSystem *sys) {
 
     fclose(fp);
     printf("  [REPORT] Report saved to: %s\n", REPORT_PATH);
-}
-
-void closeLogs(void) {
-    char ts[24];
-    char line[256];
-
-    getTimestampStr(ts, sizeof(ts));
-
-    snprintf(line, sizeof(line),
-             "SESSION END   : %s\n"
-             "========================================", ts);
-    writeToFile(SYSTEM_LOG_PATH, line);
-}
-
-/* ── Helper: write a JSON-escaped string to file ── */
-static void writeJsonStr(FILE *fp, const char *s) {
-    fputc('"', fp);
-    for (; *s; s++) {
-        switch (*s) {
-            case '"':  fputs("\\\"", fp); break;
-            case '\\': fputs("\\\\", fp); break;
-            case '\n': fputs("\\n",  fp); break;
-            case '\r': fputs("\\r",  fp); break;
-            case '\t': fputs("\\t",  fp); break;
-            default:   fputc(*s, fp);     break;
-        }
-    }
-    fputc('"', fp);
-}
-
-/*
- * writeStateSnapshot()
- * --------------------
- * Serialises the full ElectionSystem to logs/state.json using plain
- * fprintf (no external JSON library — keeps dependencies at zero).
- *
- * Architecture note:
- *   The web UI is a LIVE READ-ONLY VIEW of the C application's state.
- *   The C program is the single source of truth. Flask only ever reads
- *   this file; it never modifies it. This "snapshot file" pattern is a
- *   clean, low-coupling IPC approach suitable for a college project.
- *
- * Atomicity: we write to a temp file first, then rename (atomic on
- * most OSes) so Flask never reads a half-written JSON document.
- */
-void writeStateSnapshot(const ElectionSystem *sys) {
-    FILE   *fp;
-    int     i, j;
-    int     processed;
-    double  avgWait = 0.0;
-    double  sessionMin;
-    time_t  now = time(NULL);
-    char    ts[24];
-    char    tmpPath[64];
-
-    /* Temp file to avoid partial reads by Flask */
-    snprintf(tmpPath, sizeof(tmpPath), "%s.tmp", STATE_JSON_PATH);
-
-    fp = fopen(tmpPath, "w");
-    if (fp == NULL) {
-        printf("  [WARNING] Cannot write state snapshot to %s\n", STATE_JSON_PATH);
-        return;
-    }
-
-    processed  = sys->analytics.totalVotersProcessed;
-    sessionMin = difftime(now, sys->analytics.sessionStart) / 60.0;
-    if (processed > 0) {
-        avgWait = sys->analytics.totalWaitTimeAll / (double)processed;
-    }
-    getTimestampStr(ts, sizeof(ts));
-
-    /* ── Root object open ── */
-    fprintf(fp, "{\n");
-    fprintf(fp, "  \"snapshot_time\": \"%s\",\n", ts);
-    fprintf(fp, "  \"num_booths\": %d,\n", sys->numBooths);
-
-    /* ── Analytics ── */
-    fprintf(fp, "  \"analytics\": {\n");
-    fprintf(fp, "    \"total_arrived\":    %d,\n", sys->analytics.totalVotersArrived);
-    fprintf(fp, "    \"total_processed\":  %d,\n", sys->analytics.totalVotersProcessed);
-    fprintf(fp, "    \"in_queues\":        %d,\n",
-            sys->analytics.totalVotersArrived - sys->analytics.totalVotersProcessed);
-    fprintf(fp, "    \"duplicates\":       %d,\n", sys->analytics.duplicatesDetected);
-    fprintf(fp, "    \"waitlist_total\":   %d,\n", sys->analytics.waitlistCount);
-    fprintf(fp, "    \"avg_wait\":         %.2f,\n", avgWait);
-    fprintf(fp, "    \"peak_queue\":       %d,\n", sys->analytics.peakQueueSize);
-    fprintf(fp, "    \"peak_waitlist\":    %d,\n", sys->analytics.peakWaitlistSize);
-    fprintf(fp, "    \"session_duration\": %.1f\n", sessionMin);
-    fprintf(fp, "  },\n");
-
-    /* ── Booths array ── */
-    fprintf(fp, "  \"booths\": [\n");
-    for (i = 0; i < sys->numBooths; i++) {
-        const Booth     *b    = &sys->booths[i];
-        const BoothStats *bs  = &b->stats;
-        int   qsz    = queueSize(&b->queue);
-        double bAvg  = 0.0;
-        double effic = 0.0;
-        int    p     = bs->votersProcessed;
-
-        if (p > 0) {
-            bAvg = bs->totalWaitTime / (double)p;
-        }
-        effic = (p + qsz > 0) ? ((double)p / (p + qsz)) * 100.0 : 0.0;
-
-        fprintf(fp, "    {\n");
-        fprintf(fp, "      \"booth_id\":    %d,\n", b->boothID);
-        fprintf(fp, "      \"officer_name\": ");
-        writeJsonStr(fp, b->officerName);
-        fprintf(fp, ",\n");
-        fprintf(fp, "      \"is_open\":     %s,\n", b->isOpen ? "true" : "false");
-        fprintf(fp, "      \"queue_size\":  %d,\n", qsz);
-        fprintf(fp, "      \"max_queue\":   %d,\n", MAX_QUEUE_SIZE);
-        fprintf(fp, "      \"stats\": {\n");
-        fprintf(fp, "        \"voters_processed\":   %d,\n", bs->votersProcessed);
-        fprintf(fp, "        \"avg_wait\":           %.1f,\n", bAvg);
-        fprintf(fp, "        \"peak_queue_size\":    %d,\n", bs->peakQueueSize);
-        fprintf(fp, "        \"priority_processed\": %d,\n", bs->priorityProcessed);
-        fprintf(fp, "        \"efficiency\":         %.1f\n",  effic);
-        fprintf(fp, "      },\n");
-
-        /* Queue contents */
-        fprintf(fp, "      \"queue\": [\n");
-        for (j = 0; j < qsz; j++) {
-            /* Read queue without dequeuing: data[(front+j) % MAX_QUEUE_SIZE] */
-            int idx = (b->queue.front + j) % MAX_QUEUE_SIZE;
-            const Voter *v = &b->queue.data[idx];
-            fprintf(fp, "        {\n");
-            fprintf(fp, "          \"voter_id\": ");
-            writeJsonStr(fp, v->voterID);
-            fprintf(fp, ",\n");
-            fprintf(fp, "          \"name\": ");
-            writeJsonStr(fp, v->name);
-            fprintf(fp, ",\n");
-            fprintf(fp, "          \"priority\": %s,\n",
-                    (v->priority == VOTER_PRIORITY) ? "true" : "false");
-            fprintf(fp, "          \"arrival_time\": %ld,\n", (long)v->arrivalTime);
-            fprintf(fp, "          \"wait_time\": %.1f,\n", v->waitTime);
-            fprintf(fp, "          \"processed\": %s\n", v->processed ? "true" : "false");
-            fprintf(fp, "        }%s\n", (j < qsz - 1) ? "," : "");
-        }
-        fprintf(fp, "      ]\n");
-
-        fprintf(fp, "    }%s\n", (i < sys->numBooths - 1) ? "," : "");
-    }
-    fprintf(fp, "  ],\n");
-
-    /* ── Waitlist ── */
-    {
-        int wsz = queueSize(&sys->waitlist);
-        fprintf(fp, "  \"waitlist_size\": %d,\n", wsz);
-        fprintf(fp, "  \"waitlist\": [\n");
-        for (j = 0; j < wsz; j++) {
-            int idx = (sys->waitlist.front + j) % MAX_QUEUE_SIZE;
-            const Voter *v = &sys->waitlist.data[idx];
-            fprintf(fp, "    {\n");
-            fprintf(fp, "      \"voter_id\": ");
-            writeJsonStr(fp, v->voterID);
-            fprintf(fp, ",\n");
-            fprintf(fp, "      \"name\": ");
-            writeJsonStr(fp, v->name);
-            fprintf(fp, ",\n");
-            fprintf(fp, "      \"priority\": %s,\n",
-                    (v->priority == VOTER_PRIORITY) ? "true" : "false");
-            fprintf(fp, "      \"arrival_time\": %ld,\n", (long)v->arrivalTime);
-            fprintf(fp, "      \"wait_time\": %.1f,\n", v->waitTime);
-            fprintf(fp, "      \"processed\": %s\n", v->processed ? "true" : "false");
-            fprintf(fp, "    }%s\n", (j < wsz - 1) ? "," : "");
-        }
-        fprintf(fp, "  ]\n");
-    }
-
-    /* ── Root object close ── */
-    fprintf(fp, "}\n");
-    fclose(fp);
-
-    /* Atomic replace: rename temp → final */
-    remove(STATE_JSON_PATH);
-    if (rename(tmpPath, STATE_JSON_PATH) != 0) {
-        printf("  [WARNING] Could not finalise state snapshot.\n");
-    }
 }
